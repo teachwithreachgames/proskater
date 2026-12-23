@@ -29,14 +29,19 @@ const G=14, STEP=0.45, SPIN=7.4;
      letters[]                        – S-K-A-T-E positions
      goals {hs,pro,combo,rail:{label,ids}}
      spawn [x,z], spawnYaw, bounds {x,z}, ceiling (optional)
+     optional: ceilingAt(x,z)         – roof height that varies (Infinity = open sky)
+               rough(x,z)             – extra rolling drag, e.g. grass
+               box {x0,x1,z0,z1}      – camera limits when the level isn't centred
+               innerWalls             – keep the camera from passing through walls
      env {fog:[color,near,far], background, exposure}
-     build(group) → {sky?, update?(dt,now)} – adds meshes/lights to the group  */
+     build(group) → {sky?, update?(dt,now,pos)} – adds meshes/lights to the group  */
 const LEVELS={};
 const LEVEL_ORDER=[];
 function registerLevel(L){ prepRails(L.rails); LEVELS[L.id]=L; LEVEL_ORDER.push(L.id); }
 let LEVEL=null; // the level currently loaded; set by game.js
 
 function H(x,z){ return LEVEL.H(x,z); }
+function ceilAt(x,z){ return LEVEL.ceilingAt?LEVEL.ceilingAt(x,z):(LEVEL.ceiling||Infinity); }
 function normalAt(x,z,out){
   const e=0.04,h=H(x,z);
   const a=(H(x+e,z)-h)/e, b=(h-H(x-e,z))/e, c=(H(x,z+e)-h)/e, d=(h-H(x,z-e))/e;
@@ -44,15 +49,18 @@ function normalAt(x,z,out){
   return out.set(-gx,1,-gz).normalize();
 }
 function wallNormal(x,z,out){
-  const e=0.3; out.set(H(x+e,z)-H(x-e,z),0,H(x,z+e)-H(x,z-e));
-  if(out.lengthSq()<1e-6) out.set(0,0,0); else out.normalize(); return out;
+  // thin walls (rink boards) can sit entirely between the two samples, so look closer if nothing shows up
+  for(const e of [0.3,0.14,0.06]){ out.set(H(x+e,z)-H(x-e,z),0,H(x,z+e)-H(x,z-e)); if(out.lengthSq()>1e-6) return out.normalize(); }
+  return out.set(0,0,0);
 }
 function reflect(v,wn,e){ const d=v.x*wn.x+v.z*wn.z; if(d>0){ v.x-=(1+e)*d*wn.x; v.z-=(1+e)*d*wn.z; } }
 
 /* Quarter-pipe profile: height at distance d from where the curve starts. */
 function makeQP(R,DMAX){ const HTOP=R-Math.sqrt(R*R-DMAX*DMAX); const f=d=>{ if(d<=0) return 0; if(d<DMAX) return R-Math.sqrt(R*R-d*d); return HTOP; }; f.HTOP=HTOP; f.R=R; f.DMAX=DMAX; return f; }
 
-function prepRails(rails){ for(const r of rails){ r.A=new V3(...r.a); r.Bv=new V3(...r.b); r.d=r.Bv.clone().sub(r.A); r.len=r.d.length(); r.d.normalize(); if(r.inward) r.inw=new V3(...r.inward); } }
+function prepRails(rails){ for(const r of rails){ r.A=new V3(...r.a); r.Bv=new V3(...r.b); r.d=r.Bv.clone().sub(r.A); r.len=r.d.length(); r.d.normalize(); if(r.inward) r.inw=new V3(...r.inward); }
+  // rails sharing a "chain" name are joined end to end, so a grind carries on through bends and kinks
+  for(const r of rails) if(r.chain) for(const q of rails) if(q!==r&&q.chain===r.chain&&r.Bv.distanceTo(q.A)<0.01){ r.next=q; q.prev=r; } }
 
 /* ---------------- renderer & scene ---------------- */
 const canvas=$('game');

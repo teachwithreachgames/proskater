@@ -124,7 +124,7 @@ function goalDone(id){
    tail becomes the nose. From here on "forward" is always the way you're moving. */
 function switchStance(){ S.yaw=wrap(S.yaw+Math.PI); SK.flipStance(); P.brx*=-1; P.brz*=-1; P.leanX*=-1; P.tilt*=-1; }
 function climbingQuarter(){
-  return LEVEL.rails.some(r=>{ if(!r.coping||!r.inw) return false; const d=-((r.A.x-S.pos.x)*r.inw.x+(r.A.z-S.pos.z)*r.inw.z), out=-(S.vel.x*r.inw.x+S.vel.z*r.inw.z); return d>-0.3&&d<5.5&&out>0.5; });
+  return LEVEL.rails.some(r=>{ if(!r.coping||!r.inw) return false; const t=(S.pos.x-r.A.x)*r.d.x+(S.pos.z-r.A.z)*r.d.z; if(t<0||t>r.len) return false; const d=-((r.A.x-S.pos.x)*r.inw.x+(r.A.z-S.pos.z)*r.inw.z), out=-(S.vel.x*r.inw.x+S.vel.z*r.inw.z); return d>-0.3&&d<5.5&&out>0.5; });
 }
 /* Leaving a ramp lip: turn the climb into height instead of flying onto the deck. */
 function vertLaunch(nrm){
@@ -136,7 +136,7 @@ function enterAir(vert){ S.pushing=false; S.square=false; S.state='air'; S.airT=
 function doOllie(power){
   if(S.state==='ground'){ normalAt(S.pos.x,S.pos.z,n); S.pos.addScaledVector(n,0.03);
     const steep=n.y<0.93&&S.vel.y>0.5&&climbingQuarter(); // popping while climbing a quarter pipe goes up, not out
-    if(steep){ vertLaunch(n); S.vel.y+=power*0.4; } else S.vel.addScaledVector(n,power);
+    if(steep){ vertLaunch(n); S.vel.y+=power*0.4; } else S.vel.addScaledVector(tA.copy(n).lerp(UP,0.7).normalize(),power);   // mostly up, so kickers keep their forward speed
     enterAir(steep); blip('pop'); }
   else if(S.state==='grind'){ const r=S.rail; S.vel.copy(r.d).multiplyScalar(S.gu); S.vel.y+=power*0.95; if(r.inw) S.vel.addScaledVector(r.inw,2.6); S.pos.y+=0.06; const sq=S.gpose==='slide'; enterAir(false); S.square=sq; blip('pop'); }
 }
@@ -171,7 +171,7 @@ function tryGrind(){
   if(!(held.grind||now-S.lPress<0.35)) return false;
   for(const r of LEVEL.rails){
     tA.subVectors(S.pos,r.A); const t=tA.dot(r.d);
-    if(t<0.25||t>r.len-0.25) continue;
+    if(t<(r.prev?0:0.25)||t>r.len-(r.next?0:0.25)) continue;
     tB.copy(r.A).addScaledVector(r.d,t);
     const dh=Math.hypot(S.pos.x-tB.x,S.pos.z-tB.z), dy=S.pos.y-tB.y;
     if(dh<0.8&&dy>-0.5&&dy<1.1&&(S.state!=='air'||S.vel.y<3)){ lockRail(r,t); return true; }
@@ -208,6 +208,7 @@ function stepGround(dt){
     if(held.down) vf*=Math.exp(-3*dt);
   }
   if(!S.charging) vf*=Math.exp(-0.05*dt);
+  if(LEVEL.rough) vf*=Math.exp(-LEVEL.rough(p.x,p.z)*dt);
   v.copy(f).multiplyScalar(vf).addScaledVector(side,vs);
   const ox=p.x,oz=p.z,oy=p.y;
   p.addScaledVector(v,dt);
@@ -231,7 +232,11 @@ function stepAir(dt){
   const p=S.pos,v=S.vel, ox=p.x,oz=p.z,oy=p.y;
   v.y-=G*dt; p.addScaledVector(v,dt);
   // Indoor levels have a roof: bonk off it instead of flying through.
-  if(LEVEL.ceiling&&p.y>LEVEL.ceiling-1.6){ p.y=LEVEL.ceiling-1.6; if(v.y>0) v.y=-v.y*0.2; }
+  const roof=ceilAt(p.x,p.z)-1.6;
+  if(p.y>roof){
+    if(ceilAt(ox,oz)-1.6>roof+0.5){ if(ceilAt(ox,p.z)-1.6<=roof+0.5) v.z*=-0.25; else v.x*=-0.25; p.x=ox; p.z=oz; }   // hit the wall above a doorway
+    else { p.y=roof; if(v.y>0) v.y=-v.y*0.2; }
+  }
   const sp=inputTurn()*SPIN*dt; S.yaw+=sp; S.spin+=sp;
   // coming off a boardslide the board is sideways: square it up unless the player is spinning
   if(S.square){ if(sp) S.square=false; else { const d=wrap(S.yaw-Math.atan2(v.x,v.z)), e=Math.abs(d)>Math.PI/2+0.001?wrap(d-Math.PI):d; S.yaw-=clamp(e,-10*dt,10*dt); } }
@@ -243,11 +248,13 @@ function stepAir(dt){
   }
 }
 function stepGrind(dt){
-  const r=S.rail;
+  let r=S.rail;
   S.gu+=-G*r.d.y*dt; S.gu*=Math.exp(-0.1*dt);
   S.gt+=S.gu*dt;
+  const to=S.gt>r.len?r.next:S.gt<0?r.prev:null;
+  if(to){ S.gt=S.gt<0?to.len+S.gt:S.gt-r.len; S.yaw+=wrap(Math.atan2(to.d.x,to.d.z)-Math.atan2(r.d.x,r.d.z)); S.rail=r=to; if(LEVEL.goals.rail.ids.includes(r.id)) goalDone('rail'); }
   S.pos.copy(r.A).addScaledVector(r.d,S.gt);
-  if(S.gt<0||S.gt>r.len){ S.vel.copy(r.d).multiplyScalar(S.gu); S.vel.y+=0.6; const sq=S.gpose==='slide'; enterAir(false); S.square=sq; }
+  if(S.gt<0||S.gt>r.len||(Math.abs(S.gu)<1&&Math.abs(r.d.y)<0.05)){ S.vel.copy(r.d).multiplyScalar(S.gu); S.vel.y+=0.6; const sq=S.gpose==='slide'; enterAir(false); S.square=sq; }
 }
 function stepBail(dt){
   const p=S.pos,v=S.vel, ox=p.x,oz=p.z,oy=p.y;
@@ -378,10 +385,12 @@ function updateCamera(dt){
   else if(S.state==='air') rate=0.5;
   camYaw=lerpAngle(camYaw,target,1-Math.exp(-rate*dt));
   const cx0=Math.sin(camYaw), cz0=Math.cos(camYaw);
-  const bx=LEVEL.bounds.x-0.8, bz=LEVEL.bounds.z-0.8;
-  let cx=clamp(S.pos.x-cx0*5.6,-bx,bx), cz=clamp(S.pos.z-cz0*5.6,-bz,bz), cy=S.pos.y+2.3;
+  const b=LEVEL.box||{x0:-LEVEL.bounds.x,x1:LEVEL.bounds.x,z0:-LEVEL.bounds.z,z1:LEVEL.bounds.z};
+  let back=5.6;
+  if(LEVEL.innerWalls) for(let s=0.5;s<=6;s+=0.25) if(H(S.pos.x-cx0*s,S.pos.z-cz0*s)>20){ back=Math.max(0.9,s-0.6); break; }
+  let cx=clamp(S.pos.x-cx0*back,b.x0+0.8,b.x1-0.8), cz=clamp(S.pos.z-cz0*back,b.z0+0.8,b.z1-0.8), cy=S.pos.y+2.3+(5.6-back)*0.25;
   cy=Math.max(cy,H(cx,cz)+1.1);
-  if(LEVEL.ceiling) cy=Math.min(cy,LEVEL.ceiling-0.7);
+  cy=Math.min(cy,ceilAt(cx,cz)-0.7);
   camTgt.set(cx,cy,cz); camPos.lerp(camTgt,1-Math.exp(-7*dt));
   camera.position.copy(camPos);
   if(shake>0){ camera.position.x+=(Math.random()-0.5)*shake; camera.position.y+=(Math.random()-0.5)*shake; shake=Math.max(0,shake-dt*1.4); }
@@ -592,7 +601,7 @@ function frame(t){
   PAD.poll(dt);
   if(playing()) update(dt);
   animateSkater(dt); updateCamera(dt); updateLetters(dt); updateSparks(dt); updateAudio();
-  if(cur&&cur.update) cur.update(dt,now);
+  if(cur&&cur.update) cur.update(dt,now,S.pos);
   if(mode==='run'||mode==='free') renderHUD();
   renderer.render(scene,camera);
 }
@@ -610,7 +619,7 @@ Promise.race([fontReady,new Promise(r=>setTimeout(r,1800))]).catch(()=>{}).then(
 });
 
 // Small hook for automated testing / debugging from the browser console.
-window.__game={S,P,anim:animateSkater,goMenu:toMenu,get skater(){return skater;},frame:(dt)=>{ now+=dt; PAD.poll(dt); if(playing()) update(dt); animateSkater(dt); updateCamera(dt); renderHUD(); renderer.render(scene,camera); },held,press,release,loadLevel,startGame,get mode(){return mode;},get score(){return score;},goalsDone,
+window.__game={S,P,get cur(){return cur;},anim:animateSkater,goMenu:toMenu,get skater(){return skater;},frame:(dt)=>{ now+=dt; PAD.poll(dt); if(playing()) update(dt); animateSkater(dt); updateCamera(dt); renderHUD(); renderer.render(scene,camera); },held,press,release,loadLevel,startGame,get mode(){return mode;},get score(){return score;},goalsDone,
   sim(sec){ const n=Math.round(sec*60); for(let i=0;i<n;i++){ now+=1/60; update(1/60); } },
   get letters(){ return letterObjs.map(l=>l.ch+(l.got?'✓':'')).join(' '); }};
 })();
