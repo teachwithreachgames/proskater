@@ -43,7 +43,7 @@ function goalList(){
 }
 
 /* ---------------- game state ---------------- */
-const S={pos:new V3(),vel:new V3(),yaw:0,state:'ground',upVis:new V3(0,1,0),manual:false,bal:0,balV:0,manT:0,charging:false,charge:0,flip:null,grab:null,spin:0,airT:0,rail:null,gt:0,gu:0,gpose:'fifty',grindT:0,grindEntry:null,manualEntry:null,bailT:0,landT:0,lPress:-9,vert:false};
+const S={pos:new V3(),vel:new V3(),yaw:0,state:'ground',upVis:new V3(0,1,0),manual:false,bal:0,balV:0,manT:0,charging:false,charge:0,flip:null,grab:null,spin:0,airT:0,rail:null,gt:0,gu:0,gpose:'fifty',grindT:0,grindEntry:null,manualEntry:null,bailT:0,landT:0,lPress:-9,vert:false,push:0,pushing:false,square:false};
 let combo={tricks:[],counts:{}};
 let mode='menu', paused=false, score=0, best=0, bestCombo=0, timeLeft=120, timeUp=false, now=0, shake=0;
 const goalsDone={};
@@ -119,10 +119,26 @@ function goalDone(id){
 }
 
 /* ---------------- state transitions ---------------- */
-function enterAir(vert){ S.state='air'; S.airT=0; S.spin=0; S.vert=vert; S.manual=false; S.rail=null; if(S.charging&&!held.ollie) S.charging=false; }
+/* Rolling backwards: the board is symmetrical, so the skater simply rides switch.
+   The body stays put in the world, looks over the other shoulder, and what was the
+   tail becomes the nose. From here on "forward" is always the way you're moving. */
+function switchStance(){ S.yaw=wrap(S.yaw+Math.PI); SK.flipStance(); P.brx*=-1; P.brz*=-1; P.leanX*=-1; P.tilt*=-1; }
+function climbingQuarter(){
+  return LEVEL.rails.some(r=>{ if(!r.coping||!r.inw) return false; const d=-((r.A.x-S.pos.x)*r.inw.x+(r.A.z-S.pos.z)*r.inw.z), out=-(S.vel.x*r.inw.x+S.vel.z*r.inw.z); return d>-0.3&&d<5.5&&out>0.5; });
+}
+/* Leaving a ramp lip: turn the climb into height instead of flying onto the deck. */
+function vertLaunch(nrm){
+  const v=S.vel, l=Math.hypot(nrm.x,nrm.z)||1, hx=-nrm.x/l, hz=-nrm.z/l, d=v.x*hx+v.z*hz;
+  if(d>0){ v.x-=d*hx; v.z-=d*hz; if(v.y>0) v.y=Math.hypot(v.y,d*0.75); }
+  v.x-=hx*0.4; v.z-=hz*0.4;
+}
+function enterAir(vert){ S.pushing=false; S.square=false; S.state='air'; S.airT=0; S.spin=0; S.vert=vert; S.manual=false; S.rail=null; if(S.charging&&!held.ollie) S.charging=false; }
 function doOllie(power){
-  if(S.state==='ground'){ normalAt(S.pos.x,S.pos.z,n); S.vel.addScaledVector(n,power); S.pos.addScaledVector(n,0.03); enterAir(false); blip('pop'); }
-  else if(S.state==='grind'){ const r=S.rail; S.vel.copy(r.d).multiplyScalar(S.gu); S.vel.y+=power*0.95; if(r.inw) S.vel.addScaledVector(r.inw,2.6); S.pos.y+=0.06; enterAir(false); blip('pop'); }
+  if(S.state==='ground'){ normalAt(S.pos.x,S.pos.z,n); S.pos.addScaledVector(n,0.03);
+    const steep=n.y<0.93&&S.vel.y>0.5&&climbingQuarter(); // popping while climbing a quarter pipe goes up, not out
+    if(steep){ vertLaunch(n); S.vel.y+=power*0.4; } else S.vel.addScaledVector(n,power);
+    enterAir(steep); blip('pop'); }
+  else if(S.state==='grind'){ const r=S.rail; S.vel.copy(r.d).multiplyScalar(S.gu); S.vel.y+=power*0.95; if(r.inw) S.vel.addScaledVector(r.inw,2.6); S.pos.y+=0.06; const sq=S.gpose==='slide'; enterAir(false); S.square=sq; blip('pop'); }
 }
 function startFlip(){ if(S.flip||S.grab) return; const d=FLIPS[dirKey()]; S.flip={d,t:0}; addTrick(d.name,d.base); blip('flick'); }
 function startGrab(){ if(S.grab||S.flip) return; const d=GRABS[dirKey()]; S.grab={d,t:0,entry:addTrick(d.name,d.base)}; }
@@ -145,7 +161,7 @@ function lockRail(r,t){
   else {name='Boardslide';S.gpose='slide';}
   if(r.coping&&S.gpose==='slide') name='Lipslide';
   if(r.ledge&&S.gpose==='fifty') name='Ledge Grind';
-  if(S.gpose==='slide') S.yaw=ry+(dy>0?Math.PI/2:-Math.PI/2); else S.yaw=Math.cos(dy)>=0?ry:ry+Math.PI;
+  if(S.gpose==='slide') S.yaw=ry+(dy>0?Math.PI/2:-Math.PI/2); else if(Math.cos(dy)>=0) S.yaw=ry; else { S.yaw=ry+Math.PI; switchStance(); }
   S.grindEntry=addTrick(name,100); S.grindRate={fifty:110,slide:150,nose:140,five:130}[S.gpose];
   S.bal=0; S.balV=(Math.random()-0.5)*0.8; S.grindT=0;
   if(LEVEL.goals.rail.ids.includes(r.id)) goalDone('rail');
@@ -168,7 +184,7 @@ function land(hN){
   spinTrick();
   let bad=!!(S.flip&&S.flip.t<S.flip.d.dur-0.07);
   const hs=Math.hypot(v.x,v.z);
-  if(!bad&&hs>2.2){ const vy=Math.atan2(v.x,v.z), d=wrap(S.yaw-vy); if(Math.abs(d)<0.95) S.yaw=vy; else if(Math.abs(d)>Math.PI-0.95) S.yaw=vy+Math.PI; else bad=true; }
+  if(!bad&&hs>2.2){ const vy=Math.atan2(v.x,v.z), d=wrap(S.yaw-vy); if(Math.abs(d)<0.95) S.yaw=vy; else if(Math.abs(d)>Math.PI-0.95){ S.yaw=vy+Math.PI; switchStance(); } else bad=true; }
   S.flip=null; S.grab=null; resetBoardSpin=true;
   if(bad){ bail(); return; }
   S.state='ground'; S.landT=0.22; S.vert=false; blip('land',clamp(-vn/12,0.25,1)); PAD.rumble(clamp(-vn/14,0.1,0.7),0.2,90);
@@ -182,14 +198,16 @@ function stepGround(dt){
   v.y-=G*dt; v.addScaledVector(n,-v.dot(n));
   fwdFromYaw(S.yaw,n,f); side.crossVectors(n,f).normalize();
   let vf=v.dot(f), vs=v.dot(side);
+  if(vf<-0.6&&Math.abs(vf)>Math.abs(vs)){ switchStance(); fwdFromYaw(S.yaw,n,f); side.crossVectors(n,f).normalize(); vf=v.dot(f); vs=v.dot(side); }
   S.yaw+=inputTurn()*(S.manual?2.2:2.8)*dt;
   fwdFromYaw(S.yaw,n,f); side.crossVectors(n,f).normalize();
   vs*=Math.exp(-14*dt);
   if(!S.manual){
-    if(held.up&&!S.charging){ const dir=vf>=-0.5?1:-1; if(Math.abs(vf)<13) vf+=dir*9*dt; }
+    if(S.pushing){ if(vf<PUSH.top) vf+=(S.push<PUSH.stroke?PUSH.kick:PUSH.glide)*dt; }
+    else if(S.charging&&vf>1.5&&vf<PUSH.top) vf+=3*dt;    // tucking keeps building speed
     if(held.down) vf*=Math.exp(-3*dt);
   }
-  vf*=Math.exp(-0.05*dt);
+  if(!S.charging) vf*=Math.exp(-0.05*dt);
   v.copy(f).multiplyScalar(vf).addScaledVector(side,vs);
   const ox=p.x,oz=p.z,oy=p.y;
   p.addScaledVector(v,dt);
@@ -203,8 +221,7 @@ function stepGround(dt){
   const vn=v.dot(n2);
   if(p.y>hN+0.25||(vn>1.2&&p.y>=hN-0.05)){
     const slope=Math.sqrt(Math.max(0,1-n.y*n.y))/n.y;
-    let vert=false;
-    if(slope>1.5){ const ux=-n.x,uz=-n.z,l=Math.hypot(ux,uz)||1,hx=ux/l,hz=uz/l; const d=v.x*hx+v.z*hz; if(d>0){v.x-=d*hx;v.z-=d*hz;} v.x-=hx*0.7; v.z-=hz*0.7; vert=true; }
+    const vert=slope>1.5; if(vert) vertLaunch(n);
     enterAir(vert);
   } else {
     p.y=hN; const sp=v.length(); v.addScaledVector(n2,-vn); const l=v.length(); if(l>1e-4) v.multiplyScalar(sp/l);
@@ -216,6 +233,8 @@ function stepAir(dt){
   // Indoor levels have a roof: bonk off it instead of flying through.
   if(LEVEL.ceiling&&p.y>LEVEL.ceiling-1.6){ p.y=LEVEL.ceiling-1.6; if(v.y>0) v.y=-v.y*0.2; }
   const sp=inputTurn()*SPIN*dt; S.yaw+=sp; S.spin+=sp;
+  // coming off a boardslide the board is sideways: square it up unless the player is spinning
+  if(S.square){ if(sp) S.square=false; else { const d=wrap(S.yaw-Math.atan2(v.x,v.z)), e=Math.abs(d)>Math.PI/2+0.001?wrap(d-Math.PI):d; S.yaw-=clamp(e,-10*dt,10*dt); } }
   if(tryGrind()) return;
   const hN=H(p.x,p.z);
   if(p.y<=hN){
@@ -228,7 +247,7 @@ function stepGrind(dt){
   S.gu+=-G*r.d.y*dt; S.gu*=Math.exp(-0.1*dt);
   S.gt+=S.gu*dt;
   S.pos.copy(r.A).addScaledVector(r.d,S.gt);
-  if(S.gt<0||S.gt>r.len){ S.vel.copy(r.d).multiplyScalar(S.gu); S.vel.y+=0.6; enterAir(false); }
+  if(S.gt<0||S.gt>r.len){ S.vel.copy(r.d).multiplyScalar(S.gu); S.vel.y+=0.6; const sq=S.gpose==='slide'; enterAir(false); S.square=sq; }
 }
 function stepBail(dt){
   const p=S.pos,v=S.vel, ox=p.x,oz=p.z,oy=p.y;
@@ -240,8 +259,20 @@ function stepBail(dt){
   }
 }
 
+/* Pushing comes in strokes: the foot is on the ground for the first part of each cycle. */
+const PUSH={cycle:0.82,stroke:0.46,kick:12.5,glide:2.5,top:12.5,again:11.2};
+function updatePush(dt){
+  const sp=S.vel.length(), can=S.state==='ground'&&!S.manual&&!S.charging&&!held.down&&held.up&&S.upVis.y>0.93;
+  if(!S.pushing){ if(can&&sp<PUSH.again){ S.pushing=true; S.push=0; blip('push'); } return; }
+  if(S.state!=='ground'||S.manual||S.charging||held.down){ S.pushing=false; return; }
+  S.push+=dt/PUSH.cycle;
+  if(!can&&S.push>PUSH.stroke) S.pushing=false;           // let go mid-stroke: finish it, then step back on
+  else if(S.push>=1){ if(sp<PUSH.top-0.4){ S.push-=1; blip('push'); } else S.pushing=false; }
+}
+
 function update(dt){
   if(S.charging) S.charge+=dt;
+  updatePush(dt);
   const N=Math.ceil(dt*240), h=dt/N;
   for(let i=0;i<N;i++){
     switch(S.state){ case 'ground':stepGround(h);break; case 'air':stepAir(h);break; case 'grind':stepGrind(h);break; case 'bail':stepBail(h);break; }
@@ -284,12 +315,13 @@ const qA=new THREE.Quaternion(), qB=new THREE.Quaternion(), ZAX=new V3(0,0,1), m
 function animateSkater(dt){
   if(mode==='create'){ SK.root.position.copy(S.pos); SK.root.rotation.set(0,S.yaw,0); SK.updateIdle(dt); return; }
   const k=1-Math.exp(-16*dt);
-  let crouch=0.12, lift=0, lean=0.12, leanX=0, brx=0, bry=0, brz=0, bodyRz=0, arm='idle', gd=null, flipLift=0, tilt=0, direct=false;
+  let crouch=0.12, lift=0, lean=0.12, leanX=0, brx=0, bry=0, brz=0, bodyRz=0, arm='idle', push=0, gd=null, flipLift=0, tilt=0, direct=false;
   if(S.state==='ground'){
     crouch=S.charging?0.5+0.4*Math.min(S.charge/0.45,1):0.12+Math.max(0,S.landT)*2.4;
     if(held.down&&!S.manual&&playing()) crouch=Math.max(crouch,0.35);
     if(S.manual){ brx=-0.26; lift=0.06; leanX=-0.16-S.bal*0.25; crouch=Math.max(crouch,0.25); arm='manual'; }
     lean=0.1+crouch*0.45;
+    if(S.pushing){ push=1; crouch=Math.max(crouch,0.34); lean=0.34; }
   } else if(S.state==='air'){
     crouch=0.4; lean=0.3; arm='air';
     if(S.grab){ gd=S.grab.d; const e=Math.min(1,S.grab.t/0.12); lift=0.4*e; brx=gd.rot[0]*e; brz=gd.rot[2]*e*SK.F; crouch=0.4+0.5*e; lean=0.3+0.35*e; arm='grab'; }
@@ -319,7 +351,7 @@ function animateSkater(dt){
   SK.bp.rotation.set(P.brx+P.boardSpin,P.bry,P.brz+P.boardSpin*0.6);
   // body: posed on the skeleton in skater.js
   SK.body.rotation.set(0,0,P.bodyRz*SK.F); SK.body.position.set(0,-P.bodyRz*0.1,0);
-  SK.pose({crouch:P.crouch,lean:P.lean,leanX:P.leanX,tilt:P.tilt,lift:P.lift,flipLift,arm,grab:gd,flipping:direct,bail:S.state==='bail',dt});
+  SK.pose({crouch:P.crouch,lean:P.lean,leanX:P.leanX,tilt:P.tilt,lift:P.lift,flipLift,arm,push,phase:S.push,stroke:PUSH.stroke,grab:gd,flipping:direct,bail:S.state==='bail',dt});
 }
 
 /* ---------------- camera ---------------- */
@@ -396,6 +428,7 @@ function noise(dur,freq,vol,type){ if(!AC||muted) return; const s=AC.createBuffe
 function blip(kind,amt=1){
   switch(kind){
     case 'pop': noise(0.06,1800,0.35); tone(220,0.08,'triangle',0.2,90); break;
+    case 'push': noise(0.16,700,0.13,'bandpass'); break;
     case 'flick': noise(0.05,3000,0.12); break;
     case 'land': tone(110,0.18,'sine',0.35*amt,45); noise(0.1,400,0.25*amt,'lowpass'); break;
     case 'clank': tone(1400,0.12,'square',0.05,900); noise(0.08,2500,0.2); break;
@@ -463,6 +496,7 @@ function showMenuText(){
 
 /* ---------------- flow ---------------- */
 function resetSkater(){
+  SK.naturalStance(); S.pushing=false; S.square=false;
   S.pos.set(LEVEL.spawn[0],0,LEVEL.spawn[1]); S.pos.y=H(S.pos.x,S.pos.z); S.vel.set(0,0,0); S.yaw=LEVEL.spawnYaw||0; S.state='ground'; S.manual=false; S.flip=null; S.grab=null; S.rail=null; S.charging=false; S.spin=0; S.upVis.set(0,1,0);
   loseCombo(); resetBoardSpin=true; P.bodyRz=0; P.boardOff=0; P.boardSpin=0;
 }

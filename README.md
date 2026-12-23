@@ -28,6 +28,12 @@ The skater is saved in the browser (`proskater.skater` in localStorage).
 
 In menus: stick or D-pad moves, A/✕ selects, B/○ goes back. In the creator, LB/RB switch steps and the right stick turns the skater.
 
+## How it rides
+- Hold push to take strokes; the skater coasts once near top speed. Numbers are in `PUSH` in `js/game.js`.
+- Holding ollie tucks: no rolling drag, and speed keeps building.
+- Rolling backwards (off a ramp, after a 180) switches the stance, so the skater always leads with the front foot and looks where they're going.
+- Popping on the way up a quarter pipe goes straight up instead of onto the deck.
+
 ## Files
 ```
 index.html               page markup: HUD, menus, creator, touch controls
