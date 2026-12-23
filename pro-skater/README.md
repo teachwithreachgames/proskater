@@ -1,0 +1,67 @@
+# Pro Skater
+
+A browser skateboarding game built with three.js. Open `index.html` to play, either straight from the folder or from GitHub Pages.
+
+## Levels
+- **Dusk Yard** (Practice): outdoor concrete park at golden hour.
+- **Warehouse** (Level 1): indoor industrial level. It has a loading dock with stairs, a handrail and a bank; a shipping container you reach off two kickers; plywood quarter pipes at both ends; a gas-pipe rail; a wall bank; a pallet manual pad; crates; and a forklift.
+
+Each level has five goals: a high score, a pro score, collecting S‑K‑A‑T‑E, landing a big combo, and grinding one signature rail. Best scores are saved separately for each level.
+
+## Create a skater
+The creator opens on the first visit, and from **Edit skater** on the main menu after that. It has three steps:
+1. **Body**: male or female, regular or goofy stance, optional name.
+2. **Look**: skin, hair, beard (male), hair colour.
+3. **Style**: T-shirt, pants and shoe colours.
+
+The skater is saved in the browser (`proskater.skater` in localStorage).
+
+## Controls
+| Action | Keyboard | Xbox | PlayStation |
+|---|---|---|---|
+| Push, brake, turn, spin | Arrows / WASD | Left stick or D-pad | Left stick or D-pad |
+| Ollie (hold, release) | Space | A | ✕ |
+| Flip trick + direction | J | X | □ |
+| Grab / manual | K | B | ○ |
+| Grind | L | Y | △ |
+| Pause | Esc | Menu | Options |
+
+In menus: stick or D-pad moves, A/✕ selects, B/○ goes back. In the creator, LB/RB switch steps and the right stick turns the skater.
+
+## Files
+```
+index.html               page markup: HUD, menus, creator, touch controls
+css/style.css            all styling
+lib/                     three.js r128 and its GLTFLoader (npm: three@0.128.0)
+js/core.js               shared helpers, renderer/scene/camera, textures, level registry
+js/levels/dusk-yard.js   Dusk Yard layout, rails, letters, goals, scenery
+js/levels/warehouse.js   Warehouse layout, rails, letters, goals, scenery
+js/character.js          loads bodies and hair, builds clothes, colour choices, saved skater
+js/skater.js             the board, and posing the skater on it
+js/creator.js            create-a-skater screens
+js/gamepad.js            controller support
+js/game.js               physics, tricks, scoring, camera, audio, HUD, menus, input
+js/models/*.js           the .glb models, packed so the game runs by double-clicking index.html
+assets/*.glb             the original models
+tools/pack-models.js     rebuilds js/models from assets (run: node tools/pack-models.js)
+js/face.js               the old skater's face texture, not loaded any more
+```
+The scripts must load in the order listed in `index.html`.
+
+## Adding clothes
+Garments are defined in `GARMENTS` in `js/character.js`. Each one is cut from the body's own surface, smoothed and pushed outwards, so it fits both bodies and bends with them. To add one, write its `field` (where the cloth covers) and `puff` (how loose it is), then add a choice for it in `js/creator.js`.
+
+## Adding a level
+1. Copy `js/levels/warehouse.js` to a new file in `js/levels/`.
+2. Change the `id`, the `H(x,z)` height function, `rails`, `letters`, `goals` and `build()`.
+3. Add a `<script>` tag for the new file after the other levels in `index.html`.
+
+The new level appears in the level picker automatically.
+
+## Credits
+- Characters (men's and women's bodies), hairstyles and beard: "Universal Base Characters" by Quaternius, CC0 1.0 (public domain)
+- Animations: "Universal Animation Library" by Quaternius, CC0 1.0 (public domain)
+- https://quaternius.com · https://www.patreon.com/quaternius
+- three.js r128 (MIT licence): https://threejs.org
+
+Clothes, shoes, the board, levels, sounds and all skating poses are made in code.

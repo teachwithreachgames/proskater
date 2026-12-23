@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pro Skater</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bungee&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<canvas id="game" tabindex="0" aria-label="Skatepark game"></canvas>
+
+<div class="hud" id="hud" hidden>
+  <div class="hud-tl shadowed"><span class="lbl">Score</span><b id="score">0</b><span class="sub">Best <span id="best">0</span></span></div>
+  <div class="hud-tr shadowed"><b id="timer">2:00</b><span class="sub" id="modeLbl">2-minute run</span></div>
+  <ul id="goals"></ul>
+  <div id="combo" class="shadowed" hidden><div id="comboTricks"></div><div id="comboPts"></div></div>
+  <div id="balance" hidden><div id="balTrack"><div id="balNeedle"></div></div></div>
+  <div id="flash" class="shadowed"></div>
+  <div id="toast"></div>
+  <div class="hud-br shadowed only-pad"><kbd data-pad="0">A</kbd> ollie · <kbd data-pad="2">X</kbd> flip · <kbd data-pad="1">B</kbd> grab / manual · <kbd data-pad="3">Y</kbd> grind · <kbd data-pad="4">Menu</kbd> pause</div>
+  <div class="hud-br shadowed only-keys"><kbd>Space</kbd> ollie · <kbd>J</kbd> flip · <kbd>K</kbd> grab / manual · <kbd>L</kbd> grind · <kbd>Esc</kbd> pause</div>
+</div>
+
+<div id="touch" hidden>
+  <button class="d t-up" data-k="up" aria-label="Push">▲</button>
+  <button class="d t-dn" data-k="down" aria-label="Brake">▼</button>
+  <button class="d t-lf" data-k="left" aria-label="Left">◀</button>
+  <button class="d t-rt" data-k="right" aria-label="Right">▶</button>
+  <button class="a a-ol" data-k="ollie">Ollie</button>
+  <button class="a a-fl" data-k="flip">Flip</button>
+  <button class="a a-gb" data-k="grab">Grab</button>
+  <button class="a a-gr" data-k="grind">Grind</button>
+  <button class="pause" id="touchPause" aria-label="Pause">II</button>
+</div>
+
+<section class="overlay" id="menu">
+  <div class="panel">
+    <div class="eyebrow" id="lvlEyebrow">Golden hour session</div>
+    <h1 id="lvlTitle">Dusk Yard</h1>
+    <p class="lede" id="lvlLede"></p>
+    <div class="levels" id="levels" role="radiogroup" aria-label="Choose a level"></div>
+    <div class="btns">
+      <button class="cta" id="startRun" data-first>Start 2:00 run</button>
+      <button class="cta alt" id="startFree">Free skate</button>
+    </div>
+    <div class="sk-row"><span id="skName">Your skater</span><button class="chip" id="editSkater" type="button">Edit skater</button></div>
+    <dl class="controls only-pad">
+      <dt>Left stick / D-pad</dt><dd>Push, brake, turn. Spin in the air.</dd>
+      <dt><span data-pad="0">A</span></dt><dd>Hold to crouch, release to ollie. Longer hold, higher pop.</dd>
+      <dt><span data-pad="2">X</span> + direction</dt><dd>Flip tricks in the air.</dd>
+      <dt><span data-pad="1">B</span> + direction</dt><dd>Hold a grab in the air. On the ground, hold to manual.</dd>
+      <dt><span data-pad="3">Y</span> near a rail</dt><dd>Grind. Lean the stick left or right to balance.</dd>
+    </dl>
+    <dl class="controls only-keys">
+      <dt>Arrows / WASD</dt><dd>Push, brake, turn. Spin in the air.</dd>
+      <dt>Space</dt><dd>Hold to crouch, release to ollie. Longer hold, higher pop.</dd>
+      <dt>J + direction</dt><dd>Flip tricks in the air. Land before the board stops spinning or you bail.</dd>
+      <dt>K + direction</dt><dd>Hold a grab in the air. On the ground, hold K to manual.</dd>
+      <dt>L near a rail</dt><dd>Grind. Tap ← / → to keep the needle centred.</dd>
+    </dl>
+    <p class="fine">Tip: land a grab while still holding the grab button to roll straight into a manual and keep the combo alive.</p>
+    <p class="fine only-keys">Got a controller? Plug it in or pair it, then press any button.</p>
+  </div>
+</section>
+
+<section class="overlay" id="creator" hidden>
+  <div class="panel">
+    <div class="cr-steps" id="crSteps"></div>
+    <h2 id="crTitle">Create your skater</h2>
+    <div id="crBody"></div>
+    <p class="fine" id="crWait" role="status">Loading…</p>
+    <div class="btns">
+      <button class="cta" id="crNext" type="button">Next</button>
+      <button class="cta alt" id="crBack" type="button">Back</button>
+    </div>
+    <p class="fine only-keys">Drag beside the panel to turn your skater.</p>
+    <p class="fine only-pad"><b data-pad="0">A</b> select · <b data-pad="1">B</b> back · right stick turns your skater</p>
+  </div>
+</section>
+
+<section class="overlay" id="pause" hidden>
+  <div class="panel">
+    <h2>Paused</h2>
+    <div class="btns">
+      <button class="cta" id="resume">Resume</button>
+      <button class="cta alt" id="restart">Restart</button>
+      <button class="cta alt" id="toMenu">Main menu</button>
+    </div>
+  </div>
+</section>
+
+<section class="overlay" id="over" hidden>
+  <div class="panel">
+    <div class="eyebrow" id="overEyebrow">Session over</div>
+    <h2 id="overTitle">Time's up</h2>
+    <div class="stat-row">
+      <div class="stat"><div class="lbl">Score</div><div class="num" id="overScore">0</div></div>
+      <div class="stat"><div class="lbl">Best combo</div><div class="num" id="overCombo">0</div></div>
+      <div class="stat"><div class="lbl">Best run</div><div class="num" id="overBest">0</div></div>
+    </div>
+    <ul id="overGoals"></ul>
+    <div class="btns">
+      <button class="cta" id="again">Run it back</button>
+      <button class="cta alt" id="overFree">Free skate</button>
+      <button class="cta alt" id="overMenu">Change level</button>
+    </div>
+  </div>
+</section>
+
+<div id="padBadge" role="status"></div>
+
+<div id="loadErr" hidden>The 3D engine didn't load. Check that the lib folder is next to index.html, then reload the page.</div>
+
+<!-- Load order matters: engine → shared helpers → levels → character → skater → menus/input → game loop. -->
+<script src="lib/three.min.js"></script>
+<script src="lib/GLTFLoader.js"></script>
+<script src="js/core.js"></script>
+<script src="js/levels/dusk-yard.js"></script>
+<script src="js/levels/warehouse.js"></script>
+<script src="js/character.js"></script>
+<script src="js/skater.js"></script>
+<script src="js/creator.js"></script>
+<script src="js/gamepad.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>
