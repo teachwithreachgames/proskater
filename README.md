@@ -5,6 +5,7 @@ A browser skateboarding game built with three.js. Open `index.html` to play, eit
 ## Levels
 - **Dusk Yard** (Practice): outdoor concrete park at golden hour.
 - **Warehouse** (Level 1): indoor industrial level. It has a loading dock with stairs, a handrail and a bank; a shipping container you reach off two kickers; plywood quarter pipes at both ends; a gas-pipe rail; a wall bank; a pallet manual pad; crates; and a forklift.
+- **Delaney** (Level 2): the skatepark behind Delaney Arena in Thunder Bay, with the garage door open so you can skate inside. Outside: pyramid, kicker onto the grass, hill with a rail, grind box, flat rail and the sloped entrance. Inside: the rink floor with grindable boards all the way around, a 3.5 m vert half pipe, a funbox with a rail, a manual pad, an ice resurfacer to jump, bleachers and benches. Sizes are estimated from photos and stretched about 30%.
 
 Each level has five goals: a high score, a pro score, collecting S‑K‑A‑T‑E, landing a big combo, and grinding one signature rail. Best scores are saved separately for each level.
 
@@ -42,6 +43,7 @@ lib/                     three.js r128 and its GLTFLoader (npm: three@0.128.0)
 js/core.js               shared helpers, renderer/scene/camera, textures, level registry
 js/levels/dusk-yard.js   Dusk Yard layout, rails, letters, goals, scenery
 js/levels/warehouse.js   Warehouse layout, rails, letters, goals, scenery
+js/levels/delaney.js     Delaney park and arena
 js/character.js          loads bodies and hair, builds clothes, colour choices, saved skater
 js/skater.js             the board, and posing the skater on it
 js/creator.js            create-a-skater screens
@@ -63,6 +65,8 @@ Garments are defined in `GARMENTS` in `js/character.js`. Each one is cut from th
 3. Add a `<script>` tag for the new file after the other levels in `index.html`.
 
 The new level appears in the level picker automatically.
+
+Optional level features (see the notes in `js/core.js`): `ceilingAt` for a roof over part of a level, `rough` for grass, `box` for off-centre maps, `innerWalls` for buildings, and a shared `chain` name on rails so a grind carries on around bends.
 
 ## Credits
 - Characters (men's and women's bodies), hairstyles and beard: "Universal Base Characters" by Quaternius, CC0 1.0 (public domain)
