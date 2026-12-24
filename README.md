@@ -100,3 +100,6 @@ Optional level features (see the notes in `js/core.js`): `ceilingAt` for a roof 
 - three.js r128 (MIT licence): https://threejs.org
 
 Clothes, shoes, the board, levels, sounds and all skating poses are made in code.
+
+## Publishing a change
+After changing any file, change every `?v=...` in `index.html` to a new value (find and replace). It makes browsers fetch the new files instead of using old saved copies.

@@ -15,12 +15,12 @@ const STOPS=[[-6.9,-31,'the fire hydrant'],[7.4,-40.3,'the garbage cans'],[-13.6
 const LOOK={gender:'m',skin:'#e8b796',hair:'none',hairColor:'#6b452b',beard:false,top:'#2f5fae',pants:'#ab9068',shoes:'#6e4a30'};
 const W={on:false,i:0,hearts:HEARTS,tug:0,sniff:0,cool:0,at:null}; QUEST.walk=W;
 const dogP=new V3(), tmp=new V3(), hand=new V3(), neck=new V3();
-let rig=null, lvl=null, bubble=null, leash=[], dogYaw=0, talking=false, trot=0;
+let rig=null, lvl=null, bubble=null, leash=[], dogYaw=0, talking=false, trot=0, told=false;
 const npc=()=>LEVEL&&LEVEL.npc;
 QUEST.talking=()=>talking;
 
 /* ---------------- Mr. Tornado himself ---------------- */
-function makeBubble(){ const c=document.createElement('canvas'); c.width=c.height=128; const x=c.getContext('2d'); x.fillStyle='#ffd23f'; x.beginPath(); x.arc(64,56,46,0,TAU); x.fill(); x.beginPath(); x.moveTo(46,92); x.lineTo(64,124); x.lineTo(82,92); x.fill(); x.fillStyle='#1a1026'; x.font='80px Bungee, Impact, sans-serif'; x.textAlign='center'; x.textBaseline='middle'; x.fillText('!',64,62); const t=new THREE.CanvasTexture(c); t.encoding=THREE.sRGBEncoding; const s=new THREE.Sprite(new THREE.SpriteMaterial({map:t,fog:false})); s.scale.set(0.75,0.75,1); return s; }
+function makeBubble(){ const c=document.createElement('canvas'); c.width=c.height=128; const x=c.getContext('2d'); x.fillStyle='#ffd23f'; x.beginPath(); x.arc(64,56,46,0,TAU); x.fill(); x.beginPath(); x.moveTo(46,92); x.lineTo(64,124); x.lineTo(82,92); x.fill(); x.fillStyle='#1a1026'; x.font='80px Bungee, Impact, sans-serif'; x.textAlign='center'; x.textBaseline='middle'; x.fillText('!',64,62); const t=new THREE.CanvasTexture(c); t.encoding=THREE.sRGBEncoding; const s=new THREE.Sprite(new THREE.SpriteMaterial({map:t,fog:false,depthTest:false})); s.scale.set(0.75,0.75,1); return s; }
 function setup(){
   const N=npc(); if(!N||lvl===N) return; lvl=N; const y=H(N.x+0.6*Math.sin(N.r),N.z+0.6*Math.cos(N.r));
   N.y=y; bubble=makeBubble(); bubble.position.set(N.x,y+2.35,N.z); N.group.add(bubble);
@@ -84,7 +84,8 @@ function frame(dt){
   setup(); const N=npc(); if(!N||lvl!==N) return; clock+=dt;
   if(rig){ rig.mixer.update(dt); const P0=GAME.S.pos, near=Math.hypot(P0.x-N.x,P0.z-N.z)<7; rig.group.rotation.y=lerpAngle(rig.group.rotation.y,near?Math.atan2(P0.x-N.x,P0.z-N.z):N.r,1-Math.exp(-4*dt)); }
   const c=CAREER.dog(), D=N.dog, y=H(dogP.x,dogP.z), t=clock;
-  bubble.visible=!W.on&&c!=='done'&&!!rig; bubble.position.y=N.y+2.35+Math.sin(t*3)*0.06;
+  bubble.visible=!W.on&&c!=='done'&&!!rig; { const k=clamp(camera.position.distanceTo(bubble.position)*0.055,0.75,3); bubble.scale.set(k,k,1); bubble.position.y=N.y+2+k*0.5+Math.sin(t*3)*0.06; }   // stays readable from far away, even behind a tree
+  if(bubble.visible&&!told&&c!=='later'&&GAME.playing()&&!GAME.lessonOn()){ told=true; GAME.toast(NAME+' wants to talk to you. Look for the !'); }
   D.o.position.set(dogP.x,(y<1.2?y:N.y)+(trot>1?Math.abs(Math.sin(t*12))*0.05:0),dogP.z); D.o.rotation.set(W.sniff>0?0.3:0,dogYaw,0);
   D.legs.forEach((l,i)=>{ l.rotation.x=trot>0.6?Math.sin(t*(8+trot*1.2)+(i%3?Math.PI:0))*0.65:0; }); D.tail.rotation.set(0.5,Math.sin(t*(W.on?15:6))*0.55,0);
   if(W.on) drawLeash();
@@ -98,7 +99,7 @@ function drawLeash(){
 
 /* ---------------- joining in with game.js and career.js ---------------- */
 const chain=(k,f)=>{ const p=HOOK[k]; HOOK[k]=p?(...a)=>{ const r=p(...a), s=f(...a); return r||s; }:f; };
-chain('tick',tick); chain('frame',frame); chain('start',()=>{ close(); if(W.on) stop(); $('talkHint').hidden=true; });
+chain('tick',tick); chain('frame',frame); chain('start',()=>{ close(); if(W.on) stop(); $('talkHint').hidden=true; told=false; });
 { const p=HOOK.grind; HOOK.grind=()=>{ if(p&&p()) return true; if(canTalk()){ talk(); return true; } return false; }; }
 { const p=HOOK.arrow; HOOK.arrow=()=>W.on?W.at:p?p():null; }
 HOOK.talking=()=>talking;
