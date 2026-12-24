@@ -3,6 +3,7 @@
 A browser skateboarding game built with three.js. Open `index.html` to play, either straight from the folder or from GitHub Pages.
 
 ## Levels
+- **Cul-de-sac** (Start here): a residential street in the summer of 2003, with the road plan based on a real Thunder Bay street. Every curb is grindable. The driveways have ramps, a flat bar, a manual pad, a crate ledge and a picnic table, and the circle has a hockey net, plywood ramp, box and rail. Free skate runs ten step-by-step lessons here; skip or replay them from the pause menu. Lessons are the `lessons` list at the bottom of `js/levels/culdesac.js`.
 - **Dusk Yard** (Practice): outdoor concrete park at golden hour.
 - **Warehouse** (Level 1): indoor industrial level. It has a loading dock with stairs, a handrail and a bank; a shipping container you reach off two kickers; plywood quarter pipes at both ends; a gas-pipe rail; a wall bank; a pallet manual pad; crates; and a forklift.
 - **Delaney** (Level 2): the skatepark behind Delaney Arena in Thunder Bay, with the garage door open so you can skate inside. Outside: pyramid, kicker onto the grass, hill with a rail, grind box, flat rail and the sloped entrance. Inside: the rink floor with grindable boards all the way around, a 3.5 m vert half pipe, a funbox with a rail, a manual pad, an ice resurfacer to jump, bleachers and benches. Sizes are estimated from photos and stretched about 30%.
@@ -41,6 +42,7 @@ index.html               page markup: HUD, menus, creator, touch controls
 css/style.css            all styling
 lib/                     three.js r128 and its GLTFLoader (npm: three@0.128.0)
 js/core.js               shared helpers, renderer/scene/camera, textures, level registry
+js/levels/culdesac.js    Cul-de-sac street, lessons
 js/levels/dusk-yard.js   Dusk Yard layout, rails, letters, goals, scenery
 js/levels/warehouse.js   Warehouse layout, rails, letters, goals, scenery
 js/levels/delaney.js     Delaney park and arena

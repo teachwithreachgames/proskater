@@ -39,6 +39,16 @@ html,body{height:100%;overflow:hidden;background:var(--ink);color:var(--text);fo
 .ltr{font-family:var(--display);font-size:.8rem;color:#5e5270;letter-spacing:.06em}
 .ltr.got{color:var(--score)}
 
+#lesson{position:absolute;left:calc(16px + env(safe-area-inset-left,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));width:min(320px,calc(100vw - 32px));padding:12px 14px 13px;background:rgba(18,12,30,.78);border-left:4px solid var(--score);border-radius:2px;display:grid;gap:3px}
+#lessonN{font-size:.85rem;font-weight:700;color:var(--muted)}
+#lessonT{font-family:var(--display);font-weight:400;font-size:1.25rem;line-height:1.1;color:var(--score)}
+#lessonP{margin:2px 0 0;font-size:1.15rem;line-height:1.35;font-weight:600}
+#lesson kbd{font-family:var(--hud);font-weight:700;color:#1a1026;background:var(--text);border-radius:3px;padding:0 6px;white-space:nowrap}
+#lesson.ok{border-color:var(--teal)}
+#lesson.ok #lessonT{color:var(--teal)}
+#lesson.ok #lessonT::after{content:" ✓"}
+#stamp{position:absolute;right:calc(16px + env(safe-area-inset-right,0px));top:calc(82px + env(safe-area-inset-top,0px));font:700 1.05rem/1 'VT323','OCR A Std','Lucida Console',Consolas,monospace;letter-spacing:.04em;color:#ffb257;text-shadow:0 0 6px rgba(255,110,20,.75),0 1px 0 rgba(0,0,0,.6);white-space:pre}
+
 #combo{position:absolute;left:50%;bottom:calc(22% + env(safe-area-inset-bottom,0px));transform:translateX(-50%);text-align:center;width:min(92vw,760px)}
 #comboTricks{font-size:1.35rem;font-weight:700;text-transform:uppercase;letter-spacing:.04em;line-height:1.15;text-wrap:balance}
 #comboPts{font-family:var(--display);font-size:1.9rem;color:var(--score);margin-top:2px;font-variant-numeric:tabular-nums}
@@ -111,7 +121,9 @@ button:focus-visible{outline:3px solid var(--teal);outline-offset:3px}
 #touch .a-gb{right:calc(30px + env(safe-area-inset-right,0px));bottom:calc(104px + env(safe-area-inset-bottom,0px))}
 #touch .a-gr{right:calc(104px + env(safe-area-inset-right,0px));bottom:calc(96px + env(safe-area-inset-bottom,0px))}
 #touch .pause{width:44px;height:44px;border-radius:4px;top:calc(70px + env(safe-area-inset-top,0px));right:calc(16px + env(safe-area-inset-right,0px));font-size:1rem}
-body.touch .hud-br{display:none}
+body.touch .hud-br,body.touch #stamp{display:none}
+body.touch #lesson{bottom:auto;top:calc(80px + env(safe-area-inset-top,0px));width:min(250px,calc(100vw - 92px));padding:8px 10px}
+body.touch #lessonP{font-size:1rem}
 body.touch #goals{bottom:auto;top:calc(80px + env(safe-area-inset-top,0px));font-size:.92rem;padding:6px 10px}
 #loadErr{position:fixed;inset:0;display:grid;place-items:center;padding:24px;text-align:center;font-size:1.2rem}
 @media (max-width:520px){

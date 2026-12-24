@@ -109,6 +109,7 @@ function bank(){
   const g=LEVEL.goals;
   if(tot>=g.combo) goalDone('combo');
   if(score>=g.hs) goalDone('hs'); if(score>=g.pro) goalDone('pro');
+  if(lessonNeed('combo')&&combo.tricks.length>=lesson().need.combo) lessonDone();
   combo={tricks:[],counts:{}}; hudComboDirty=true;
 }
 function loseCombo(){ combo={tricks:[],counts:{}}; hudComboDirty=true; }
@@ -132,15 +133,15 @@ function vertLaunch(nrm){
   if(d>0){ v.x-=d*hx; v.z-=d*hz; if(v.y>0) v.y=Math.hypot(v.y,d*0.75); }
   v.x-=hx*0.4; v.z-=hz*0.4;
 }
-function enterAir(vert){ S.pushing=false; S.square=false; S.state='air'; S.airT=0; S.spin=0; S.vert=vert; S.manual=false; S.rail=null; if(S.charging&&!held.ollie) S.charging=false; }
+function enterAir(vert){ S.air={flips:[],grab:false,ollie:false,from:[S.pos.x,S.pos.z]}; S.pushing=false; S.square=false; S.state='air'; S.airT=0; S.spin=0; S.vert=vert; S.manual=false; S.rail=null; if(S.charging&&!held.ollie) S.charging=false; }
 function doOllie(power){
   if(S.state==='ground'){ normalAt(S.pos.x,S.pos.z,n); S.pos.addScaledVector(n,0.03);
     const steep=n.y<0.93&&S.vel.y>0.5&&climbingQuarter(); // popping while climbing a quarter pipe goes up, not out
     if(steep){ vertLaunch(n); S.vel.y+=power*0.4; } else S.vel.addScaledVector(tA.copy(n).lerp(UP,0.7).normalize(),power);   // mostly up, so kickers keep their forward speed
-    enterAir(steep); blip('pop'); }
+    enterAir(steep); S.air.ollie=true; blip('pop'); }
   else if(S.state==='grind'){ const r=S.rail; S.vel.copy(r.d).multiplyScalar(S.gu); S.vel.y+=power*0.95; if(r.inw) S.vel.addScaledVector(r.inw,2.6); S.pos.y+=0.06; const sq=S.gpose==='slide'; enterAir(false); S.square=sq; blip('pop'); }
 }
-function startFlip(){ if(S.flip||S.grab) return; const d=FLIPS[dirKey()]; S.flip={d,t:0}; addTrick(d.name,d.base); blip('flick'); }
+function startFlip(){ if(S.flip||S.grab) return; const d=FLIPS[dirKey()]; S.flip={d,t:0}; if(S.air) S.air.flips.push(d.name); addTrick(d.name,d.base); blip('flick'); }
 function startGrab(){ if(S.grab||S.flip) return; const d=GRABS[dirKey()]; S.grab={d,t:0,entry:addTrick(d.name,d.base)}; }
 function startManual(){ S.manual=true; S.bal=0; S.balV=(Math.random()-0.5)*0.6; S.manT=0; S.manualEntry=addTrick('Manual',50); }
 function bail(){
@@ -188,6 +189,7 @@ function land(hN){
   S.flip=null; S.grab=null; resetBoardSpin=true;
   if(bad){ bail(); return; }
   S.state='ground'; S.landT=0.22; S.vert=false; blip('land',clamp(-vn/12,0.25,1)); PAD.rumble(clamp(-vn/14,0.1,0.7),0.2,90);
+  lessonLand();
   if(held.grab) startManual(); else bank();
 }
 
@@ -285,7 +287,7 @@ function update(dt){
     switch(S.state){ case 'ground':stepGround(h);break; case 'air':stepAir(h);break; case 'grind':stepGrind(h);break; case 'bail':stepBail(h);break; }
   }
   if(S.flip){ S.flip.t+=dt; if(S.flip.t>=S.flip.d.dur){ S.flip=null; resetBoardSpin=true; } }
-  if(S.grab){ S.grab.t+=dt; if(S.grab.t>0.25){ S.grab.entry.pts+=250*S.grab.entry.m*dt; } }
+  if(S.grab){ S.grab.t+=dt; if(S.grab.t>0.12&&S.air) S.air.grab=true; if(S.grab.t>0.25){ S.grab.entry.pts+=250*S.grab.entry.m*dt; } }
   if(S.state==='air') S.airT+=dt;
   if(S.landT>0) S.landT-=dt;
   if(S.state==='grind'){
@@ -310,10 +312,47 @@ function update(dt){
   }
   if(mode==='run'&&!timeUp){ timeLeft-=dt; if(timeLeft<=0){ timeLeft=0; timeUp=true; flash("Time's up",'landed'); } }
   if(timeUp&&S.state==='ground'&&!S.manual) endRun();
+  lessonTick(dt);
   // letters
   for(const L of letterObjs){ if(L.got) continue; tA.copy(S.pos); tA.y+=0.9; if(tA.distanceTo(L.g.position)<1.4){ L.got=true; L.g.visible=false; blip('chime'); toast(`${L.ch} collected`); renderGoals(); if(letterObjs.every(l=>l.got)) goalDone('skate'); } }
   if(!isFinite(S.pos.x+S.pos.y+S.pos.z)||S.pos.y<-5){ resetSkater(); }
 }
+
+/* ---------------- lessons (free skate, on levels that have them) ----------------
+   One card at a time; each lesson's "need" says what counts as doing it. */
+const LS={on:false,i:0,wait:0,turn:0,far:0,sig:''};
+const lessonKey=()=>'proskater.lessons.'+LEVEL.id;
+const lesson=()=>LEVEL.lessons[LS.i];
+const lessonNeed=k=>LS.on&&!LS.wait&&lesson()&&lesson().need[k]!==undefined;
+function lessonSave(){ try{ localStorage.setItem(lessonKey(),String(LS.i)); }catch(e){} }
+function lessonStart(m){ let i=0; try{ i=+localStorage.getItem(lessonKey())||0; }catch(e){} LS.i=i; LS.wait=0; LS.turn=0; LS.far=0; LS.sig=''; LS.on=m==='free'&&!!LEVEL.lessons&&i<LEVEL.lessons.length; $('lesson').classList.remove('ok'); renderLesson(); }
+function lessonDone(){ LS.wait=1.3; blip('chime'); $('lesson').classList.add('ok'); }
+function lessonLand(){
+  if(!S.air||!LS.on||LS.wait) return; const a=S.air;
+  if(lessonNeed('ollie')&&a.ollie&&S.airT>0.3) lessonDone();
+  else if(lessonNeed('flip')&&a.flips.includes(lesson().need.flip)) lessonDone();
+  else if(lessonNeed('grab')&&a.grab) lessonDone();
+  else if(lessonNeed('launch')){ const k=lesson().need.launch, dx=a.from[0]-k.x, dz=a.from[1]-k.z, X=dx*k.c-dz*k.s, Z=dx*k.s+dz*k.c; if(Math.abs(X)<k.hw+0.3&&Z>0&&Z<k.hd+0.8) lessonDone(); }
+}
+function lessonTick(dt){
+  if(!LS.on) return;
+  if(LS.wait){ LS.wait-=dt; if(LS.wait<=0){ LS.wait=0; LS.i++; LS.sig=''; lessonSave(); $('lesson').classList.remove('ok'); if(LS.i>=LEVEL.lessons.length){ LS.on=false; toast('Lessons done. The street is yours.'); } renderLesson(); } return; }
+  if(lessonNeed('move')&&S.state==='ground'){ const v=S.vel.length(); if(v>2){ LS.far+=v*dt; LS.turn+=Math.abs(inputTurn())*dt; } if(LS.far>8&&LS.turn>0.35) lessonDone(); }
+  else if(lessonNeed('grind')&&S.state==='grind'&&lesson().need.grind.includes(S.rail.id)&&S.grindT>(lesson().need.time||0.3)) lessonDone();
+  else if(lessonNeed('manual')&&S.manual&&S.state==='ground'&&S.manT>lesson().need.manual) lessonDone();
+}
+// button names follow whatever is in your hands: keyboard, controller or touch
+const KEYN={ollie:'Space',flip:'J',grab:'K',grind:'L',up:'↑',turn:'← →',pitch:'↑ ↓'}, PADB={ollie:0,grab:1,flip:2,grind:3}, PADN={up:'left stick up',turn:'left stick',pitch:'left stick up or down'}, TOUCHN={ollie:'Ollie',flip:'Flip',grab:'Grab',grind:'Grind',up:'▲',turn:'◀ ▶',pitch:'▲ ▼'};
+function btnName(k){ return PAD.active?(k in PADB?PAD.label(PADB[k]):PADN[k]):isTouch?TOUCHN[k]:KEYN[k]; }
+function renderLesson(){
+  const box=$('lesson'); el.goals.hidden=LS.on; box.hidden=!LS.on; if(!LS.on) return;
+  const sig=LS.i+'|'+btnName('ollie')+btnName('up'); if(sig===LS.sig) return; LS.sig=sig;
+  const l=lesson(); $('lessonN').textContent='Lesson '+(LS.i+1)+' of '+LEVEL.lessons.length; $('lessonT').textContent=l.title;
+  const p=$('lessonP'); p.textContent=''; l.text.split(/\{(\w+)\}/).forEach((s,i)=>{ if(i%2){ const k=document.createElement('kbd'); k.textContent=btnName(s); p.append(k); } else p.append(s); });
+}
+// arrow that bounces over the thing to skate next
+const arrow=new THREE.Group(); { const m=new THREE.MeshBasicMaterial({color:col('#ffd23f'),fog:false}), c=new THREE.Mesh(new THREE.ConeGeometry(0.34,0.55,4),m), s=new THREE.Mesh(new THREE.BoxGeometry(0.2,0.55,0.2),m); c.rotation.x=Math.PI; c.position.y=0.27; s.position.y=0.8; arrow.add(c,s); arrow.visible=false; scene.add(arrow); }
+function updateArrow(){ const a=LS.on&&!LS.wait&&playing()&&lesson()&&lesson().at; arrow.visible=!!a&&Math.hypot(a[0]-camera.position.x,a[2]-camera.position.z)>9; if(a){ arrow.position.set(a[0],a[1]+0.18*Math.sin(now*4),a[2]); arrow.rotation.y=now*1.5; } }
 
 /* ---------------- animation ---------------- */
 const P={crouch:0.12,lift:0,hip:0.9,lean:0.1,leanX:0,brx:0,bry:0,brz:0,bodyRz:0,boardOff:0,boardSpin:0,tilt:0};
@@ -472,6 +511,7 @@ function renderGoals(){
 }
 let lastScore=-1, lastTime=-1;
 function renderHUD(){
+  if(LS.on) renderLesson();
   if(score!==lastScore){ el.score.textContent=fmt(score); lastScore=score; }
   el.best.textContent=fmt(best);
   if(mode==='run'){ const s=Math.ceil(timeLeft); if(s!==lastTime){ el.timer.textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0'); el.timer.classList.toggle('low',s<=10); lastTime=s; } }
@@ -499,6 +539,7 @@ function renderLevelPicker(){
 }
 function showMenuText(){
   $('lvlEyebrow').textContent=LEVEL.eyebrow; $('lvlTitle').textContent=LEVEL.name; $('lvlLede').textContent=LEVEL.lede;
+  { let left=0; try{ left=LEVEL.lessons&&(+localStorage.getItem(lessonKey())||0)<LEVEL.lessons.length; }catch(e){ left=!!LEVEL.lessons; } $('startFree').textContent=left?'Free skate + lessons':'Free skate'; }
   renderLevelPicker();
   $('skName').textContent=skater&&skater.name?'Skating as '+skater.name:'Your skater';
 }
@@ -513,7 +554,8 @@ function startGame(m){
   initAudio(); mode=m; paused=false; score=0; bestCombo=0; timeLeft=120; timeUp=false; lastScore=-1; lastTime=-1;
   for(const k in goalsDone) delete goalsDone[k];
   for(const L of letterObjs){ L.got=false; L.g.visible=true; }
-  resetSkater(); snapCamera(); renderGoals();
+  resetSkater(); snapCamera(); renderGoals(); lessonStart(m);
+  $('stamp').textContent=LEVEL.stamp||'';
   $('menu').hidden=true; $('over').hidden=true; $('pause').hidden=true; $('hud').hidden=false;
   $('timer').textContent=m==='run'?'2:00':'Free'; $('timer').classList.remove('low'); el.modeLbl.textContent=(m==='run'?'2-minute run':'No clock')+' · '+LEVEL.name;
   $('touch').hidden=!isTouch; canvas.focus();
@@ -537,7 +579,7 @@ function toMenu(){ mode='menu'; paused=false; $('pause').hidden=true; $('over').
 function togglePause(){
   PAD.lockMenus(150);
   if(mode!=='run'&&mode!=='free') return;
-  paused=!paused; $('pause').hidden=!paused; if(paused){ for(const k in held) held[k]=false; $('resume').focus(); } else canvas.focus();
+  paused=!paused; $('pause').hidden=!paused; if(paused){ for(const k in held) held[k]=false; const lb=$('lessonBtn'); lb.hidden=!(LEVEL.lessons&&mode==='free'); lb.textContent=LS.on?'Skip lessons':'Replay lessons'; $('resume').focus(); } else canvas.focus();
 }
 $('startRun').onclick=()=>startGame('run');
 $('startFree').onclick=()=>startGame('free');
@@ -547,6 +589,7 @@ $('overMenu').onclick=toMenu;
 $('resume').onclick=togglePause;
 $('restart').onclick=()=>startGame(mode);
 $('toMenu').onclick=toMenu;
+$('lessonBtn').onclick=()=>{ const skip=LS.on; LS.i=skip?LEVEL.lessons.length:0; lessonSave(); lessonStart(mode); togglePause(); };
 $('touchPause').onclick=togglePause;
 
 /* ---------------- input ---------------- */
@@ -600,7 +643,7 @@ function frame(t){
   const dt=Math.min(0.05,Math.max(0,(t-last)/1000)); last=t; now+=dt;
   PAD.poll(dt);
   if(playing()) update(dt);
-  animateSkater(dt); updateCamera(dt); updateLetters(dt); updateSparks(dt); updateAudio();
+  animateSkater(dt); updateCamera(dt); updateLetters(dt); updateSparks(dt); updateArrow(); updateAudio();
   if(cur&&cur.update) cur.update(dt,now,S.pos);
   if(mode==='run'||mode==='free') renderHUD();
   renderer.render(scene,camera);
@@ -609,7 +652,7 @@ const fontReady=document.fonts&&document.fonts.load?Promise.all([document.fonts.
 Promise.race([fontReady,new Promise(r=>setTimeout(r,1800))]).catch(()=>{}).then(()=>{
   SK.build(); buildSparks();
   let startId=null; try{ startId=localStorage.getItem('proskater.level'); }catch(e){}
-  loadLevel(startId&&LEVELS[startId]?startId:'warehouse');
+  loadLevel(startId&&LEVELS[startId]?startId:'culdesac');
   // First visit starts in create-a-skater; after that the saved skater loads.
   const saved=CHAR.loadSaved(); skater=saved||CHAR.clean({});
   if(saved) SK.setLook(skater).catch(e=>{ console.error(e); $('lvlLede').textContent='The skater model didn’t load. Check that the js/models folder is next to the game, then reload.'; });
@@ -619,7 +662,8 @@ Promise.race([fontReady,new Promise(r=>setTimeout(r,1800))]).catch(()=>{}).then(
 });
 
 // Small hook for automated testing / debugging from the browser console.
-window.__game={S,P,get cur(){return cur;},anim:animateSkater,goMenu:toMenu,get skater(){return skater;},frame:(dt)=>{ now+=dt; PAD.poll(dt); if(playing()) update(dt); animateSkater(dt); updateCamera(dt); renderHUD(); renderer.render(scene,camera); },held,press,release,loadLevel,startGame,get mode(){return mode;},get score(){return score;},goalsDone,
+window.__game={S,P,get cur(){return cur;},anim:animateSkater,goMenu:toMenu,get skater(){return skater;},frame:(dt)=>{ now+=dt; PAD.poll(dt); if(playing()) update(dt); animateSkater(dt); updateCamera(dt); updateArrow(); renderHUD(); renderer.render(scene,camera); },held,press,release,loadLevel,startGame,get mode(){return mode;},get score(){return score;},goalsDone,
   sim(sec){ const n=Math.round(sec*60); for(let i=0;i<n;i++){ now+=1/60; update(1/60); } },
+  get lesson(){ return LS.on?LS.i:-1; },
   get letters(){ return letterObjs.map(l=>l.ch+(l.got?'✓':'')).join(' '); }};
 })();
