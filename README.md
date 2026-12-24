@@ -42,6 +42,7 @@ index.html               page markup: HUD, menus, creator, touch controls
 css/style.css            all styling
 lib/                     three.js r128 and its GLTFLoader (npm: three@0.128.0)
 js/core.js               shared helpers, renderer/scene/camera, textures, level registry
+js/levels/culdesac.js    Cul-de-sac street, lessons
 js/levels/dusk-yard.js   Dusk Yard layout, rails, letters, goals, scenery
 js/levels/warehouse.js   Warehouse layout, rails, letters, goals, scenery
 js/levels/delaney.js     Delaney park and arena
