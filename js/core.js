@@ -34,12 +34,15 @@ const G=14, STEP=0.45, SPIN=7.4;
                box {x0,x1,z0,z1}      – camera limits when the level isn't centred
                lessons[]              – step-by-step lessons shown in free skate (see culdesac.js)
                stamp                  – camcorder-style date in the corner
+               hidden                 – leave it out of the free-skate list (career only)
+               job                    – a job run by career.js (see route.js)
                innerWalls             – keep the camera from passing through walls
      env {fog:[color,near,far], background, exposure}
      build(group) → {sky?, update?(dt,now,pos)} – adds meshes/lights to the group  */
 const LEVELS={};
 const LEVEL_ORDER=[];
 function registerLevel(L){ prepRails(L.rails); LEVELS[L.id]=L; LEVEL_ORDER.push(L.id); }
+const HOOK={};  // career.js fills these in; game.js calls them
 let LEVEL=null; // the level currently loaded; set by game.js
 
 function H(x,z){ return LEVEL.H(x,z); }

@@ -2,8 +2,22 @@
 
 A browser skateboarding game built with three.js. Open `index.html` to play, either straight from the folder or from GitHub Pages.
 
+## Two ways to play
+- **Career**: create a skater, learn the basics, take a paper route and save for a goal. Chapter 1 is playable.
+- **Free skate**: any level, with or without the 2-minute clock. No money.
+
+### Career, chapter 1: budgeting
+Goal: save $60 for a new board ($45) and a contest entry at Delaney ($15).
+1. Skate the paper route: $30 base pay, plus $1 for each of 10 papers that lands in a yellow mailbox.
+2. Skate the cul-de-sac challenges: $4 each, paid once.
+3. Plan the week: pay the $10 phone bill, choose $5, $15 or $25 for snacks and fun, and save the rest.
+4. Repeat until the goal is reached, then see a review of where the money went.
+
+There is no game over: a player who spends too much just works more weeks. After three routes a quick shift (base pay only) is offered. All amounts are in `MONEY` at the top of `js/career.js`. Progress is saved in the browser (`proskater.career` in localStorage).
+
 ## Levels
 - **Cul-de-sac** (Start here): a residential street in the summer of 2003, with the road plan based on a real Thunder Bay street. Every curb is grindable. The driveways have ramps, a flat bar, a manual pad, a crate ledge and a picnic table, and the circle has a hockey net, plywood ramp, box and rail. Free skate runs ten step-by-step lessons here; skip or replay them from the pause menu. Lessons are the `lessons` list at the bottom of `js/levels/culdesac.js`.
+- **Paper route** (career only): the same cul-de-sac without the ramps, plus a loop around the block with 50 houses, cars backing out, a loose dog, a sprinkler and garbage cans. Customers and obstacles change each week.
 - **Dusk Yard** (Practice): outdoor concrete park at golden hour.
 - **Warehouse** (Level 1): indoor industrial level. It has a loading dock with stairs, a handrail and a bank; a shipping container you reach off two kickers; plywood quarter pipes at both ends; a gas-pipe rail; a wall bank; a pallet manual pad; crates; and a forklift.
 - **Delaney** (Level 2): the skatepark behind Delaney Arena in Thunder Bay, with the garage door open so you can skate inside. Outside: pyramid, kicker onto the grass, hill with a rail, grind box, flat rail and the sloped entrance. Inside: the rink floor with grindable boards all the way around, a 3.5 m vert half pipe, a funbox with a rail, a manual pad, an ice resurfacer to jump, bleachers and benches. Sizes are estimated from photos and stretched about 30%.
@@ -11,7 +25,7 @@ A browser skateboarding game built with three.js. Open `index.html` to play, eit
 Each level has five goals: a high score, a pro score, collecting S‑K‑A‑T‑E, landing a big combo, and grinding one signature rail. Best scores are saved separately for each level.
 
 ## Create a skater
-The creator opens on the first visit, and from **Edit skater** on the main menu after that. It has three steps:
+The creator opens when you start a career, or from the skater button on the main menu. It has three steps:
 1. **Body**: male or female, regular or goofy stance, optional name.
 2. **Look**: skin, hair, beard (male), hair colour.
 3. **Style**: T-shirt, pants and shoe colours.
@@ -42,7 +56,9 @@ index.html               page markup: HUD, menus, creator, touch controls
 css/style.css            all styling
 lib/                     three.js r128 and its GLTFLoader (npm: three@0.128.0)
 js/core.js               shared helpers, renderer/scene/camera, textures, level registry
+js/levels/street-kit.js  shared street pieces: houses, cars, trees, curbs, fences
 js/levels/culdesac.js    Cul-de-sac street, lessons
+js/levels/route.js       paper route map and the rules of a shift
 js/levels/dusk-yard.js   Dusk Yard layout, rails, letters, goals, scenery
 js/levels/warehouse.js   Warehouse layout, rails, letters, goals, scenery
 js/levels/delaney.js     Delaney park and arena
@@ -51,6 +67,7 @@ js/skater.js             the board, and posing the skater on it
 js/creator.js            create-a-skater screens
 js/gamepad.js            controller support
 js/game.js               physics, tricks, scoring, camera, audio, HUD, menus, input
+js/career.js             career mode: story, budget screens, saving
 js/models/*.js           the .glb models, packed so the game runs by double-clicking index.html
 assets/*.glb             the original models
 tools/pack-models.js     rebuilds js/models from assets (run: node tools/pack-models.js)
