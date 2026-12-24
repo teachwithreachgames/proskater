@@ -93,7 +93,7 @@ function loadLevel(id){
   scene.background=e.background?col(e.background):null;
   renderer.toneMappingExposure=e.exposure||1.08;
   best=loadBest(L);
-  try{ localStorage.setItem('proskater.level',L.id); }catch(e){}
+  if(!L.hidden) try{ localStorage.setItem('proskater.level',L.id); }catch(e){}
   resetSkater(); renderGoals();
 }
 
@@ -116,7 +116,7 @@ function loseCombo(){ combo={tricks:[],counts:{}}; hudComboDirty=true; }
 function spinTrick(){ const deg=Math.abs(S.spin)*180/Math.PI; if(deg>=150){ const r=Math.round(deg/180)*180; addTrick((S.spin*SK.F>0?'BS ':'FS ')+r, r/180*120); } S.spin=0; }
 function goalDone(id){
   if(goalsDone[id]) return; goalsDone[id]=true;
-  const g=goalList().find(g=>g.id===id); toast('Goal complete: '+g.label.replace(/‑/g,'-')); blip('chime'); renderGoals();
+  const g=goalList().find(g=>g.id===id); toast('Goal complete: '+g.label.replace(/‑/g,'-')); blip('chime'); if(HOOK.goal) HOOK.goal(id); renderGoals();
 }
 
 /* ---------------- state transitions ---------------- */
@@ -312,7 +312,7 @@ function update(dt){
   }
   if(mode==='run'&&!timeUp){ timeLeft-=dt; if(timeLeft<=0){ timeLeft=0; timeUp=true; flash("Time's up",'landed'); } }
   if(timeUp&&S.state==='ground'&&!S.manual) endRun();
-  lessonTick(dt);
+  lessonTick(dt); if(HOOK.tick) HOOK.tick(dt);
   // letters
   for(const L of letterObjs){ if(L.got) continue; tA.copy(S.pos); tA.y+=0.9; if(tA.distanceTo(L.g.position)<1.4){ L.got=true; L.g.visible=false; blip('chime'); toast(`${L.ch} collected`); renderGoals(); if(letterObjs.every(l=>l.got)) goalDone('skate'); } }
   if(!isFinite(S.pos.x+S.pos.y+S.pos.z)||S.pos.y<-5){ resetSkater(); }
@@ -336,7 +336,7 @@ function lessonLand(){
 }
 function lessonTick(dt){
   if(!LS.on) return;
-  if(LS.wait){ LS.wait-=dt; if(LS.wait<=0){ LS.wait=0; LS.i++; LS.sig=''; lessonSave(); $('lesson').classList.remove('ok'); if(LS.i>=LEVEL.lessons.length){ LS.on=false; toast('Lessons done. The street is yours.'); } renderLesson(); } return; }
+  if(LS.wait){ LS.wait-=dt; if(LS.wait<=0){ LS.wait=0; LS.i++; LS.sig=''; lessonSave(); $('lesson').classList.remove('ok'); if(LS.i>=LEVEL.lessons.length){ LS.on=false; toast('Lessons done. The street is yours.'); } renderLesson(); if(!LS.on&&HOOK.lessonsDone) HOOK.lessonsDone(); } return; }
   if(lessonNeed('move')&&S.state==='ground'){ const v=S.vel.length(); if(v>2){ LS.far+=v*dt; LS.turn+=Math.abs(inputTurn())*dt; } if(LS.far>8&&LS.turn>0.35) lessonDone(); }
   else if(lessonNeed('grind')&&S.state==='grind'&&lesson().need.grind.includes(S.rail.id)&&S.grindT>(lesson().need.time||0.3)) lessonDone();
   else if(lessonNeed('manual')&&S.manual&&S.state==='ground'&&S.manT>lesson().need.manual) lessonDone();
@@ -352,7 +352,7 @@ function renderLesson(){
 }
 // arrow that bounces over the thing to skate next
 const arrow=new THREE.Group(); { const m=new THREE.MeshBasicMaterial({color:col('#ffd23f'),fog:false}), c=new THREE.Mesh(new THREE.ConeGeometry(0.34,0.55,4),m), s=new THREE.Mesh(new THREE.BoxGeometry(0.2,0.55,0.2),m); c.rotation.x=Math.PI; c.position.y=0.27; s.position.y=0.8; arrow.add(c,s); arrow.visible=false; scene.add(arrow); }
-function updateArrow(){ const a=LS.on&&!LS.wait&&playing()&&lesson()&&lesson().at; arrow.visible=!!a&&Math.hypot(a[0]-camera.position.x,a[2]-camera.position.z)>9; if(a){ arrow.position.set(a[0],a[1]+0.18*Math.sin(now*4),a[2]); arrow.rotation.y=now*1.5; } }
+function updateArrow(){ const a=playing()&&((HOOK.arrow&&HOOK.arrow())||(LS.on&&!LS.wait&&lesson()&&lesson().at)); arrow.visible=!!a&&Math.hypot(a[0]-camera.position.x,a[2]-camera.position.z)>9; if(a){ arrow.position.set(a[0],a[1]+0.18*Math.sin(now*4),a[2]); arrow.rotation.y=now*1.5; } }
 
 /* ---------------- animation ---------------- */
 const P={crouch:0.12,lift:0,hip:0.9,lean:0.1,leanX:0,brx:0,bry:0,brz:0,bodyRz:0,boardOff:0,boardSpin:0,tilt:0};
@@ -506,6 +506,7 @@ function renderGoals(){
     const t=document.createElement('span');
     if(g.id==='skate'){ t.append('Letters '); for(const L of letterObjs){ const s=document.createElement('span'); s.className='ltr'+(L.got?' got':''); s.textContent=L.ch; t.append(s); } }
     else t.textContent=g.label;
+    if(HOOK.goalNote) t.append(HOOK.goalNote(g.id));
     li.appendChild(t); el.goals.appendChild(li);
   }
 }
@@ -529,7 +530,7 @@ function renderHUD(){
 function renderLevelPicker(){
   const wrapEl=$('levels'); wrapEl.innerHTML='';
   for(const id of LEVEL_ORDER){
-    const L=LEVELS[id];
+    const L=LEVELS[id]; if(L.hidden) continue;
     const b=document.createElement('button'); b.type='button'; b.className='lvl'; b.setAttribute('role','radio'); b.setAttribute('aria-checked',String(L===LEVEL)); b.dataset.level=id;
     b.innerHTML='<span class="lvl-tag"></span><span class="lvl-name"></span><span class="lvl-best"></span>';
     b.querySelector('.lvl-tag').textContent=L.tag; b.querySelector('.lvl-name').textContent=L.name; b.querySelector('.lvl-best').textContent='Best '+fmt(loadBest(L));
@@ -551,7 +552,7 @@ function resetSkater(){
   loseCombo(); resetBoardSpin=true; P.bodyRz=0; P.boardOff=0; P.boardSpin=0;
 }
 function startGame(m){
-  initAudio(); mode=m; paused=false; score=0; bestCombo=0; timeLeft=120; timeUp=false; lastScore=-1; lastTime=-1;
+  if(HOOK.start) HOOK.start(); $('home').hidden=true; $('career').hidden=true; initAudio(); mode=m; paused=false; score=0; bestCombo=0; timeLeft=120; timeUp=false; lastScore=-1; lastTime=-1;
   for(const k in goalsDone) delete goalsDone[k];
   for(const L of letterObjs){ L.got=false; L.g.visible=true; }
   resetSkater(); snapCamera(); renderGoals(); lessonStart(m);
@@ -570,16 +571,23 @@ function endRun(){
   const ul=$('overGoals'); ul.innerHTML=''; for(const gl of goalList()){ const li=document.createElement('li'); li.textContent=gl.label; if(goalsDone[gl.id]) li.className='done'; ul.appendChild(li); }
   $('hud').hidden=true; $('touch').hidden=true; $('over').hidden=false; resetSkater(); $('again').focus(); PAD.lockMenus(900);
 }
-function openCreator(first){
-  mode='create'; $('menu').hidden=true; cr.a=0; CREATOR.spin=0;
-  CREATOR.start(skater,!first,look=>{ skater=look; toMenu(); $('startRun').focus({preventScroll:true}); });
+function openCreator(first,then){
+  mode='create'; for(const id of ['menu','home','career']) $(id).hidden=true; cr.a=0; CREATOR.spin=0;
+  CREATOR.start(skater,!first,(look,saved)=>{ skater=look; if(saved) made=true; if(then&&saved){ then(); return; } toHome(); });
 }
-$('editSkater').onclick=()=>openCreator(false);
-function toMenu(){ mode='menu'; paused=false; $('pause').hidden=true; $('over').hidden=true; $('hud').hidden=true; $('touch').hidden=true; $('menu').hidden=false; showMenuText(); resetSkater(); }
+$('editSkater').onclick=()=>openCreator(!made);
+let made=false;          // has the player saved a skater yet?
+// show one full-screen panel (home, menu or career) over the idle level
+function toScreen(id){ if(HOOK.start) HOOK.start(); mode='menu'; paused=false; LS.on=false; for(const k of ['pause','over','hud','touch','menu','home','career']) $(k).hidden=k!==id; resetSkater(); }
+function toMenu(){ toScreen('menu'); showMenuText(); $('startFree').focus({preventScroll:true}); }
+function toHome(){ if(LEVEL.hidden) loadLevel('culdesac'); toScreen('home'); const s=window.CAREER_SUMMARY?CAREER_SUMMARY():''; $('homeCareer').textContent=s?'Continue career':'Career'; $('homeNote').textContent=s; $('homeNote').hidden=!s; $('skName').textContent=made?(skater.name?'Skating as '+skater.name:'Your skater'):'No skater yet'; $('editSkater').textContent=made?'Edit skater':'Create skater'; $('homeCareer').focus({preventScroll:true}); }
+$('homeCareer').onclick=()=>CAREER.open();
+$('homeFree').onclick=toMenu;
+$('menuBack').onclick=toHome;
 function togglePause(){
   PAD.lockMenus(150);
   if(mode!=='run'&&mode!=='free') return;
-  paused=!paused; $('pause').hidden=!paused; if(paused){ for(const k in held) held[k]=false; const lb=$('lessonBtn'); lb.hidden=!(LEVEL.lessons&&mode==='free'); lb.textContent=LS.on?'Skip lessons':'Replay lessons'; $('resume').focus(); } else canvas.focus();
+  paused=!paused; $('pause').hidden=!paused; if(paused){ for(const k in held) held[k]=false; const lb=$('lessonBtn'), job=HOOK.inCareer&&HOOK.inCareer(); $('toMenu').textContent=job?(job==='route'?'Quit this shift':'Back to your week'):'Main menu'; $('restart').textContent=job==='route'?'Restart shift':'Restart'; lb.hidden=!(LEVEL.lessons&&mode==='free'&&(LS.on||!job)); lb.textContent=LS.on?'Skip lessons':'Replay lessons'; $('resume').focus(); } else canvas.focus();
 }
 $('startRun').onclick=()=>startGame('run');
 $('startFree').onclick=()=>startGame('free');
@@ -587,14 +595,15 @@ $('again').onclick=()=>startGame('run');
 $('overFree').onclick=()=>startGame('free');
 $('overMenu').onclick=toMenu;
 $('resume').onclick=togglePause;
-$('restart').onclick=()=>startGame(mode);
-$('toMenu').onclick=toMenu;
-$('lessonBtn').onclick=()=>{ const skip=LS.on; LS.i=skip?LEVEL.lessons.length:0; lessonSave(); lessonStart(mode); togglePause(); };
+$('restart').onclick=()=>{ if(HOOK.restart&&HOOK.restart()) return; startGame(mode); };
+$('toMenu').onclick=()=>{ if(!(HOOK.leave&&HOOK.leave())) toMenu(); };
+$('lessonBtn').onclick=()=>{ const skip=LS.on; LS.i=skip?LEVEL.lessons.length:0; lessonSave(); lessonStart(mode); togglePause(); if(skip&&HOOK.lessonsDone) HOOK.lessonsDone(); };
 $('touchPause').onclick=togglePause;
 
 /* ---------------- input ---------------- */
 function press(k){
   held[k]=true; if(!playing()) return;
+  if(k==='grind'&&HOOK.grind&&HOOK.grind()) return;
   if(k==='ollie'&&(S.state==='ground'||S.state==='grind')){ S.charging=true; S.charge=0; }
   if(k==='flip'&&S.state==='air') startFlip();
   if(k==='grab'){ if(S.state==='air') startGrab(); else if(S.state==='ground'&&!S.manual) startManual(); }
@@ -631,8 +640,8 @@ const visible=id=>!$(id).hidden;
 PAD.init({
   press,release,playing,pause:togglePause,
   inGame:()=>mode==='run'||mode==='free',
-  overlay:()=>{ const id=['creator','pause','over','menu'].find(visible); return id?$(id):null; },
-  back:()=>{ if(CREATOR.open) CREATOR.back(); else if(visible('pause')) togglePause(); else if(visible('over')) toMenu(); },
+  overlay:()=>{ const id=['creator','pause','over','career','home','menu'].find(visible); return id?$(id):null; },
+  back:()=>{ if(CREATOR.open) CREATOR.back(); else if(visible('pause')) togglePause(); else if(visible('over')) toMenu(); else if(HOOK.back&&HOOK.back()) return; else if(visible('menu')) toHome(); },
   tab:d=>{ if(CREATOR.open) CREATOR.tab(d); },
 });
 
@@ -646,23 +655,29 @@ function frame(t){
   animateSkater(dt); updateCamera(dt); updateLetters(dt); updateSparks(dt); updateArrow(); updateAudio();
   if(cur&&cur.update) cur.update(dt,now,S.pos);
   if(mode==='run'||mode==='free') renderHUD();
+  if(HOOK.frame) HOOK.frame(dt);
   renderer.render(scene,camera);
 }
 const fontReady=document.fonts&&document.fonts.load?Promise.all([document.fonts.load('150px Bungee'),document.fonts.load('600 16px "Barlow Condensed"')]):Promise.resolve();
-Promise.race([fontReady,new Promise(r=>setTimeout(r,1800))]).catch(()=>{}).then(()=>{
+const pageReady=new Promise(r=>document.readyState==='loading'?addEventListener('DOMContentLoaded',()=>r()):r());   // career.js loads after this file
+Promise.race([fontReady,new Promise(r=>setTimeout(r,1800))]).catch(()=>{}).then(()=>pageReady).then(()=>{
   SK.build(); buildSparks();
   let startId=null; try{ startId=localStorage.getItem('proskater.level'); }catch(e){}
-  loadLevel(startId&&LEVELS[startId]?startId:'culdesac');
-  // First visit starts in create-a-skater; after that the saved skater loads.
-  const saved=CHAR.loadSaved(); skater=saved||CHAR.clean({});
-  if(saved) SK.setLook(skater).catch(e=>{ console.error(e); $('lvlLede').textContent='The skater model didn’t load. Check that the js/models folder is next to the game, then reload.'; });
-  showMenuText();
-  if(!saved) openCreator(true);
+  loadLevel(startId&&LEVELS[startId]&&!LEVELS[startId].hidden?startId:'culdesac');
+  // A saved skater loads; otherwise a plain one stands in until the player makes their own.
+  const saved=CHAR.loadSaved(); made=!!saved; skater=saved||CHAR.clean({});
+  SK.setLook(skater).catch(e=>{ console.error(e); $('lvlLede').textContent='The skater model didn’t load. Check that the js/models folder is next to the game, then reload.'; });
+  toHome();
   requestAnimationFrame(frame);
 });
 
+// What career.js needs from the game.
+window.GAME={S,bail,loadLevel,startGame,toast,flash,blip,toHome,toScreen,goalsDone,renderGoals,playing,key:btnName,creator:openCreator,hasSkater:()=>made,skaterName:()=>skater&&skater.name||'',
+  lessonsLeft:()=>{ try{ return (+localStorage.getItem(lessonKey())||0)<LEVEL.lessons.length; }catch(e){ return true; } }, skipLessons:()=>{ LS.i=LEVEL.lessons.length; lessonSave(); }};
+window.CAREER_SUMMARY=()=>CAREER.summary();
+
 // Small hook for automated testing / debugging from the browser console.
-window.__game={S,P,get cur(){return cur;},anim:animateSkater,goMenu:toMenu,get skater(){return skater;},frame:(dt)=>{ now+=dt; PAD.poll(dt); if(playing()) update(dt); animateSkater(dt); updateCamera(dt); updateArrow(); renderHUD(); renderer.render(scene,camera); },held,press,release,loadLevel,startGame,get mode(){return mode;},get score(){return score;},goalsDone,
+window.__game={S,P,get cur(){return cur;},anim:animateSkater,goMenu:toMenu,get skater(){return skater;},frame:(dt)=>{ now+=dt; PAD.poll(dt); if(playing()) update(dt); animateSkater(dt); updateCamera(dt); updateArrow(); renderHUD(); if(HOOK.frame) HOOK.frame(dt); renderer.render(scene,camera); },held,press,release,loadLevel,startGame,get mode(){return mode;},get score(){return score;},goalsDone,
   sim(sec){ const n=Math.round(sec*60); for(let i=0;i<n;i++){ now+=1/60; update(1/60); } },
   get lesson(){ return LS.on?LS.i:-1; },
   get letters(){ return letterObjs.map(l=>l.ch+(l.got?'✓':'')).join(' '); }};

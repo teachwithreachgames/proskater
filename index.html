@@ -18,12 +18,14 @@
   <div id="stamp" aria-hidden="true"></div>
   <ul id="goals"></ul>
   <div id="lesson" hidden><span id="lessonN"></span><b id="lessonT"></b><p id="lessonP"></p></div>
+  <div id="job" hidden><span id="jobN"></span><div class="job-r"><div><b id="jobD"></b><span>delivered</span></div><div><b id="jobP"></b><span>papers left</span></div><div><b id="jobT"></b><span>tips</span></div></div><p id="jobH"></p></div>
+  <div id="throwHint" hidden></div>
   <div id="combo" class="shadowed" hidden><div id="comboTricks"></div><div id="comboPts"></div></div>
   <div id="balance" hidden><div id="balTrack"><div id="balNeedle"></div></div></div>
   <div id="flash" class="shadowed"></div>
   <div id="toast"></div>
-  <div class="hud-br shadowed only-pad"><kbd data-pad="0">A</kbd> ollie · <kbd data-pad="2">X</kbd> flip · <kbd data-pad="1">B</kbd> grab / manual · <kbd data-pad="3">Y</kbd> grind · <kbd data-pad="4">Menu</kbd> pause</div>
-  <div class="hud-br shadowed only-keys"><kbd>Space</kbd> ollie · <kbd>J</kbd> flip · <kbd>K</kbd> grab / manual · <kbd>L</kbd> grind · <kbd>Esc</kbd> pause</div>
+  <div class="hud-br shadowed only-pad"><kbd data-pad="0">A</kbd> ollie · <kbd data-pad="2">X</kbd> flip · <kbd data-pad="1">B</kbd> grab / manual · <kbd data-pad="3">Y</kbd> <span class="g-grind">grind</span><span class="g-throw">throw</span> · <kbd data-pad="4">Menu</kbd> pause</div>
+  <div class="hud-br shadowed only-keys"><kbd>Space</kbd> ollie · <kbd>J</kbd> flip · <kbd>K</kbd> grab / manual · <kbd>L</kbd> <span class="g-grind">grind</span><span class="g-throw">throw</span> · <kbd>Esc</kbd> pause</div>
 </div>
 
 <div id="touch" hidden>
@@ -34,11 +36,34 @@
   <button class="a a-ol" data-k="ollie">Ollie</button>
   <button class="a a-fl" data-k="flip">Flip</button>
   <button class="a a-gb" data-k="grab">Grab</button>
-  <button class="a a-gr" data-k="grind">Grind</button>
+  <button class="a a-gr" id="grindBtn" data-k="grind">Grind</button>
   <button class="pause" id="touchPause" aria-label="Pause">II</button>
 </div>
 
-<section class="overlay" id="menu">
+<section class="overlay" id="home">
+  <div class="panel">
+    <h1>Pro Skater</h1>
+    <p class="lede">Earn it, save it, skate it. Start on your own street and work your way up.</p>
+    <div class="modes">
+      <button class="cta" id="homeCareer" type="button" data-first>Career</button>
+      <p class="fine" id="homeNote" hidden></p>
+      <button class="cta alt" id="homeFree" type="button">Free skate</button>
+    </div>
+    <div class="sk-row"><span id="skName">Your skater</span><button class="chip" id="editSkater" type="button">Edit skater</button></div>
+    <p class="fine only-keys">Got a controller? Plug it in or pair it, then press any button.</p>
+  </div>
+</section>
+
+<section class="overlay" id="career" hidden>
+  <div class="panel">
+    <div class="eyebrow" id="caEyebrow"></div>
+    <h2 id="caTitle"></h2>
+    <div id="caBody"></div>
+    <div class="btns" id="caBtns"></div>
+  </div>
+</section>
+
+<section class="overlay" id="menu" hidden>
   <div class="panel">
     <div class="eyebrow" id="lvlEyebrow">Golden hour session</div>
     <h1 id="lvlTitle">Dusk Yard</h1>
@@ -47,8 +72,8 @@
     <div class="btns">
       <button class="cta" id="startRun" data-first>Start 2:00 run</button>
       <button class="cta alt" id="startFree">Free skate</button>
+      <button class="cta alt" id="menuBack">Back</button>
     </div>
-    <div class="sk-row"><span id="skName">Your skater</span><button class="chip" id="editSkater" type="button">Edit skater</button></div>
     <dl class="controls only-pad">
       <dt>Left stick / D-pad</dt><dd>Push, brake, turn. Spin in the air.</dd>
       <dt><span data-pad="0">A</span></dt><dd>Hold to crouch, release to ollie. Longer hold, higher pop.</dd>
@@ -64,7 +89,6 @@
       <dt>L near a rail</dt><dd>Grind. Tap ← / → to keep the needle centred.</dd>
     </dl>
     <p class="fine">Tip: land a grab while still holding the grab button to roll straight into a manual and keep the combo alive.</p>
-    <p class="fine only-keys">Got a controller? Plug it in or pair it, then press any button.</p>
   </div>
 </section>
 
@@ -121,14 +145,17 @@
 <script src="lib/three.min.js"></script>
 <script src="lib/GLTFLoader.js"></script>
 <script src="js/core.js"></script>
+<script src="js/levels/street-kit.js"></script>
 <script src="js/levels/culdesac.js"></script>
 <script src="js/levels/dusk-yard.js"></script>
 <script src="js/levels/warehouse.js"></script>
 <script src="js/levels/delaney.js"></script>
+<script src="js/levels/route.js"></script>
 <script src="js/character.js"></script>
 <script src="js/skater.js"></script>
 <script src="js/creator.js"></script>
 <script src="js/gamepad.js"></script>
 <script src="js/game.js"></script>
+<script src="js/career.js"></script>
 </body>
 </html>
