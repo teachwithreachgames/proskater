@@ -32,6 +32,8 @@ const G=14, STEP=0.45, SPIN=7.4;
      optional: ceilingAt(x,z)         – roof height that varies (Infinity = open sky)
                rough(x,z)             – extra rolling drag, e.g. grass
                box {x0,x1,z0,z1}      – camera limits when the level isn't centred
+               lessons[]              – step-by-step lessons shown in free skate (see culdesac.js)
+               stamp                  – camcorder-style date in the corner
                innerWalls             – keep the camera from passing through walls
      env {fog:[color,near,far], background, exposure}
      build(group) → {sky?, update?(dt,now,pos)} – adds meshes/lights to the group  */

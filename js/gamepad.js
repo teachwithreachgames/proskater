@@ -34,6 +34,7 @@ addEventListener('keydown',()=>setActive(false)); addEventListener('pointerdown'
 
 function releaseAll(){ if(!api) return; for(const k in was) if(was[k]&&k[0]==='_') api.release(k.slice(1)); PAD.turn=PAD.balance=PAD.look=0; }
 PAD.init=a=>{ api=a; showNames(); };
+PAD.label=i=>NAMES[kind][i];
 PAD.lockMenus=ms=>{ lockUntil=performance.now()+ms; };
 PAD.rumble=(strong,weak,ms)=>{ if(!PAD.active) return; const gp=list().find(p=>p.index===idx), v=gp&&gp.vibrationActuator; if(v&&v.playEffect) try{ const r=v.playEffect('dual-rumble',{duration:ms,strongMagnitude:strong,weakMagnitude:weak}); if(r&&r.catch) r.catch(()=>{}); }catch(e){} };
 

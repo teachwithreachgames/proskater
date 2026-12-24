@@ -15,7 +15,9 @@
 <div class="hud" id="hud" hidden>
   <div class="hud-tl shadowed"><span class="lbl">Score</span><b id="score">0</b><span class="sub">Best <span id="best">0</span></span></div>
   <div class="hud-tr shadowed"><b id="timer">2:00</b><span class="sub" id="modeLbl">2-minute run</span></div>
+  <div id="stamp" aria-hidden="true"></div>
   <ul id="goals"></ul>
+  <div id="lesson" hidden><span id="lessonN"></span><b id="lessonT"></b><p id="lessonP"></p></div>
   <div id="combo" class="shadowed" hidden><div id="comboTricks"></div><div id="comboPts"></div></div>
   <div id="balance" hidden><div id="balTrack"><div id="balNeedle"></div></div></div>
   <div id="flash" class="shadowed"></div>
@@ -87,6 +89,7 @@
     <div class="btns">
       <button class="cta" id="resume">Resume</button>
       <button class="cta alt" id="restart">Restart</button>
+      <button class="cta alt" id="lessonBtn" hidden>Skip lessons</button>
       <button class="cta alt" id="toMenu">Main menu</button>
     </div>
   </div>
@@ -118,6 +121,7 @@
 <script src="lib/three.min.js"></script>
 <script src="lib/GLTFLoader.js"></script>
 <script src="js/core.js"></script>
+<script src="js/levels/culdesac.js"></script>
 <script src="js/levels/dusk-yard.js"></script>
 <script src="js/levels/warehouse.js"></script>
 <script src="js/levels/delaney.js"></script>
