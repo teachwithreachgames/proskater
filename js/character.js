@@ -43,17 +43,19 @@ CHAR.loadSaved=function(){ try{ const s=localStorage.getItem(KEY); return s?CHAR
 CHAR.save=function(l){ try{ localStorage.setItem(KEY,JSON.stringify(l)); }catch(e){} };
 
 /* ---------------- model loading ---------------- */
-const gltfs={};
+const gltfs={}, bytes={};
+function parse(u){ return new Promise((ok,no)=>{ // plain <img> decoding works in every browser, including from a local folder
+  const cib=window.createImageBitmap; window.createImageBitmap=undefined;
+  try{ new THREE.GLTFLoader().parse(u.buffer,'',ok,no); } finally{ window.createImageBitmap=cib; } }); }
+// a second, separate copy of a model (for other characters)
+async function loadCopy(id){ await loadModel(id); return parse(bytes[id]); }
 function loadModel(id){
   return gltfs[id]||(gltfs[id]=new Promise((ok,no)=>{
     const s=document.createElement('script'); s.src='js/models/'+id+'.js';
     s.onerror=()=>{ delete gltfs[id]; s.remove(); no(new Error('Missing js/models/'+id+'.js')); };
     s.onload=()=>{
       const bin=atob(MODEL_DATA[id]), u=new Uint8Array(bin.length); for(let i=0;i<u.length;i++) u[i]=bin.charCodeAt(i);
-      delete MODEL_DATA[id];
-      // Plain <img> decoding works in every browser, including from a local folder.
-      const cib=window.createImageBitmap; window.createImageBitmap=undefined;
-      try{ new THREE.GLTFLoader().parse(u.buffer,'',ok,no); } finally{ window.createImageBitmap=cib; }
+      delete MODEL_DATA[id]; bytes[id]=u; parse(u).then(ok,no);
     };
     document.head.appendChild(s);
   }));
@@ -147,8 +149,10 @@ function makeShoe(w,side,L,mats){
 /* ---------------- one rig per body ---------------- */
 const rigs={};
 CHAR.rig=function(gender){ return rigs[gender]||(rigs[gender]=buildRig(gender).catch(e=>{ delete rigs[gender]; throw e; })); };
-async function buildRig(gender){
-  const [bodyG,animG]=await Promise.all([loadModel(gender==='f'?'player_f':'player'),loadModel(gender==='f'?'anims_f':'anims')]);
+// somebody other than the player: always a new body
+CHAR.extra=gender=>buildRig(gender,true);
+async function buildRig(gender,copy){
+  const [bodyG,animG]=await Promise.all([(copy?loadCopy:loadModel)(gender==='f'?'player_f':'player'),loadModel(gender==='f'?'anims_f':'anims')]);
   const group=new THREE.Group(); group.add(bodyG.scene);
   const skinned=[]; bodyG.scene.traverse(o=>{ if(o.isSkinnedMesh){ skinned.push(o); o.frustumCulled=false; o.castShadow=o.receiveShadow=true; } });
   const find=re=>skinned.find(m=>re.test(m.material.name)), body=find(/Superhero/i), brows=find(/Hair/i), eyes=find(/Eyes/i);

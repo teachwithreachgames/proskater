@@ -90,19 +90,33 @@ const LAMPS=[[RW+1.2,-15.2,-HALF],[-RW-1.2,-45.6,HALF],[RW+1.2,-61.2,-HALF],[...
 for(const l of LAMPS) solid(frame(l[0],l[1],0),0.12,0.12,3);
 const HYD=[-RW-1.1,-31]; solid(frame(HYD[0],HYD[1],0),0.16,0.16,C+0.8);
 
+/* ---------------- the hidden back yard: through the gate at the end of driveway L3 ----------------
+   A drained pool, 4 m either side of its middle line, deep at the far end and a gentle slope at the near one. */
+const YARD={x0:-55,x1:-WX,z0:-66,z1:-43,gate:[-52,-47.8]};
+const POOL={x:-47,z:-55,w:4,deep:1.5,x1:-33.6,x2:-40}, PQ=makeQP(1.9,1.857);
+const poolIn=(x,z)=>x>=POOL.x1?-1:POOL.w-(x>POOL.x?Math.abs(z-POOL.z):Math.hypot(x-POOL.x,z-POOL.z));        // distance in from the edge
+const poolDepth=(x,z)=>{ const d=poolIn(x,z); return d<=0?0:Math.min(POOL.deep*clamp((POOL.x1-x)/(POOL.x1-POOL.x2),0,1),POOL.deep-PQ(PQ.DMAX-d)); };
+const inYard=(x,z)=>x<=YARD.x1+0.5&&x>YARD.x0&&z>YARD.z0&&z<YARD.z1;
+for(const [a,c] of [[YARD.z0,YARD.gate[0]],[YARD.gate[1],YARD.z1]]) solid(frame(-WX-0.1,(a+c)/2,0),0.15,(c-a)/2,30);
+
+/* Mr. Tornado lives in the second house from the corner. Set side to -1 to move him across the street. */
+const NPC={side:1,z:-27.6}; NPC.x=NPC.side*(RW+5.4); NPC.r=-NPC.side*HALF; solid(frame(NPC.x,NPC.z,0),0.25,0.25,1.8);
+
 /* ---------------- physics height field ---------------- */
 const T=[0,0];
 function onDrive(x,z){ for(const d of DRV){ loc(d,x,z,T); if(Math.abs(T[0])<=DW&&T[1]>-0.4&&T[1]<d.len) return T[1]; } return null; }
-function outside(x,z){ if(z>=SZ) return true; if(Math.abs(x)<WX&&z>CC[1]) return false; return Math.hypot(x-CC[0],z-CC[1])>YR; }
+function outside(x,z){ if(inYard(x,z)) return false; if(z>=SZ) return true; if(Math.abs(x)<WX&&z>CC[1]) return false; return Math.hypot(x-CC[0],z-CC[1])>YR; }
 function heightAt(x,z){
   if(outside(x,z)) return 30;
   const d=curbDist(x,z); let h=0;
   if(d>0){ const t=onDrive(x,z); h=t===null?C:C*clamp(t/RAMP,0,1); }
+  if(x<YARD.x1&&inYard(x,z)) h=C-poolDepth(x,z);
   for(const s of SOL){ const dx=x-s.x,dz=z-s.z; if(dx*dx+dz*dz>s.R*s.R) continue; loc(s,x,z,T); if(Math.abs(T[0])<=s.hw&&Math.abs(T[1])<=s.hd) h=Math.max(h,s.f?s.f(T[0],T[1]):s.h); }
   return h;
 }
 const WALK=[3.2,4.7];                                          // sidewalk, measured from the curb
 function rough(x,z){
+  if(x<YARD.x1&&inYard(x,z)) return poolIn(x,z)>-1.7||(x>-34.5&&z>-60)?0:0.8;
   const d=curbDist(x,z); if(d<=0.3||(d>=WALK[0]&&d<=WALK[1])||onDrive(x,z)!==null) return 0;
   return 0.8;                                                  // freshly cut grass
 }
@@ -130,16 +144,20 @@ edge('plank',DBOX,0,-2.6,2.6,C+0.45);
 edge('pad',PAD6,-1,-3.1,3.1,C+0.24); edge('pad',PAD6,1,-3.1,3.1,C+0.24);
 edge('table',TABLE,0,-1.7,1.7,C+0.74);
 { const a=wld(D.L1,0,6),b=wld(D.L1,0,12.5); RAILS.push({id:'dbar',a:[a[0],C+0.38,a[1]],b:[b[0],C+0.38,b[1]],color:'#e2b62c',r:0.035}); }
+// the pool's edge, all the way round the deep end
+{ const P=[[-39,POOL.z+POOL.w]]; for(let i=0;i<=14;i++){ const a=HALF+PI*i/14; P.push([POOL.x+Math.cos(a)*POOL.w,POOL.z+Math.sin(a)*POOL.w]); } P.push([-39,POOL.z-POOL.w]);
+  for(let i=0;i<P.length-1;i++){ const a=P[i],b=P[i+1],m=[(a[0]+b[0])/2,(a[1]+b[1])/2],n=m[0]>POOL.x?[0,POOL.z-m[1]]:[POOL.x-m[0],POOL.z-m[1]],l=Math.hypot(n[0],n[1]); RAILS.push({id:'pool',chain:'pool',a:[a[0],C+0.03,a[1]],b:[b[0],C+0.03,b[1]],coping:true,inward:[n[0]/l,0,n[1]/l],color:'#efe9dc',r:0.06}); } }
 for(const h of HOUSES){ const o=h.step,a=wld(o,-1.25,0.8),b=wld(o,1.25,0.8); RAILS.push({id:'porch',a:[a[0],C+0.4,a[1]],b:[b[0],C+0.4,b[1]],ledge:true}); }
 
 /* ---------------- build ---------------- */
 function build(g){
-  const {b,O,M,std,mSteel,mBlack,mRed,sky,shape,curbs,driveway,house,garage,fence,hedge,car,trees,spruces,lamp,put,lawnSpot,txt,cans,decal,done,update}=kit(g,C);
+  const {b,O,M,std,mSteel,mBlack,mRed,sky,shape,curbs,driveway,house,garage,fence,hedge,car,trees,spruces,lamp,put,lawnSpot,txt,cans,decal,dog,done,update}=kit(g,C);
 
   /* --- road, lawns, sidewalks, curbs, driveways --- */
-  b.quad('road',[-200,0,200],[200,0,200],[200,0,-260],[-200,0,-260],'#ffffff',1/7);
+  // the ground under everything, with a hole where the pool goes down
+  { const Y=YARD; for(const [x0,x1,z0,z1] of [[Y.x1,200,-260,200],[-200,Y.x1,Y.z1,200],[-200,Y.x1,-260,Y.z0],[-200,Y.x0,Y.z0,Y.z1]]) b.quad('road',[x0,0,z1],[x1,0,z1],[x1,0,z0],[x0,0,z0],'#ffffff',1/7); }
   { const pts=[]; RUNS.slice(0,-1).forEach((r,i)=>{ r.forEach(p=>{ const q=pts[pts.length-1]; if(!q||Math.hypot(p[0]-q[0],p[1]-q[1])>0.005) pts.push(p); }); const c=CUTS[i]; if(c){ const d=DRV.find(d=>{ loc(d,(c[0][0]+c[1][0])/2,(c[0][1]+c[1][1])/2,T); return Math.abs(T[0])<0.5&&Math.abs(T[1])<1; }); for(const e of c){ loc(d,e[0],e[1],T); pts.push(wld(d,T[0],RAMP)); } } });
-    pts.push([-200,CZ0],[-200,-260],[200,-260],[200,CZ0]); shape(pts); shape([[-200,CZ1],[200,CZ1],[200,200],[-200,200]]); }
+    pts.push([-200,CZ0],[-200,-260],[200,-260],[200,CZ0]); const hole=[[POOL.x1,POOL.z+POOL.w]]; for(let i=0;i<=20;i++){ const a=HALF+PI*i/20; hole.push([POOL.x+Math.cos(a)*POOL.w,POOL.z+Math.sin(a)*POOL.w]); } hole.push([POOL.x1,POOL.z-POOL.w]); shape(pts,hole); shape([[-200,CZ1],[200,CZ1],[200,200],[-200,200]]); }
   curbs(RUNS,curbDist);
   { const N=EDGE.length, off=(i,d)=>{ const a=EDGE[Math.max(0,i-1)],c=EDGE[Math.min(N-1,i+1)],l=Math.hypot(c[0]-a[0],c[1]-a[1]); let nx=-(c[1]-a[1])/l,nz=(c[0]-a[0])/l; const s=OUT; return [EDGE[i][0]+nx*d*s,EDGE[i][1]+nz*d*s]; };
     const m=EDGE[(N/2)|0], m2=EDGE[(N/2|0)+1], OUT=curbDist(m[0]-(m2[1]-m[1])*0.2,m[1]+(m2[0]-m[0])*0.2)>0?1:-1;
@@ -152,12 +170,34 @@ function build(g){
   GARAGE.forEach((o,i)=>garage(o,HOUSES[i].pal,DW));
   // across the cross street, and the next street over
   for(let i=0;i<5;i++) house(Object.assign(frame(-31+i*15.5,32,PI),{hw:5.4,hd:5.5,pal:HOUSES[(i*4+2)%HOUSES.length].pal,i:i+3}),C);
-  for(let i=0;i<5;i++) house(Object.assign(frame(-46,-8-i*15.3,-HALF),{hw:5.4,hd:5.5,pal:HOUSES[(i*3+1)%HOUSES.length].pal,i:i+1}),C);
+  for(let i=0;i<5;i++) house(Object.assign(frame(-64,-8-i*15.3,-HALF),{hw:5.4,hd:5.5,pal:HOUSES[(i*3+1)%HOUSES.length].pal,i:i+1}),C);
 
+
+  /* --- the hidden back yard --- */
+  function yard(){
+    const Y=YARD,P=POOL,y=C+0.012; fence([Y.x1-0.1,Y.z1],[Y.x0,Y.z1]); fence([Y.x0,Y.z1],[Y.x0,Y.z0]); fence([Y.x0,Y.z0],[Y.x1-0.1,Y.z0]);
+    b.at(frame(-WX-0.1,Y.gate[1],-0.35)); b.box('wood',-2.1,-0.05,C+0.1,C+1.8,-0.04,0.04,'#d8ab7b',0.5); for(const s of Y.gate) b.at(O).box('wood',-WX-0.22,-WX+0.02,C,C+2.1,s-0.09,s+0.09,'#a87d54',0.5);      // the gate stands open
+    // concrete around the pool and a path from the gate
+    b.at(O).quad('slab',[P.x1,y,-47.8],[-WX,y,-47.8],[-WX,y,-60.6],[P.x1,y,-60.6],'#ffffff',0.25);
+    const ring=[]; for(let x=P.x1;x>P.x;x-=1.2) ring.push([x,P.z,0,1]); for(let i=0;i<=20;i++){ const a=HALF+PI*i/20; ring.push([P.x,P.z,Math.cos(a),Math.sin(a)]); } for(let x=P.x+1.2;x<P.x1;x+=1.2) ring.push([x,P.z,0,-1]); ring.push([P.x1,P.z,0,-1]);
+    const at=(k,q)=>[ring[k][0]+ring[k][2]*q,y,ring[k][1]+ring[k][3]*q];
+    for(let k=0;k<ring.length-1;k++) b.quad('slab',at(k+1,P.w),at(k+1,P.w+1.7),at(k,P.w+1.7),at(k,P.w),'#ffffff',0.25);
+    // the drained shell: rows go from the lip down the curve and across the floor
+    const D=[]; for(let j=0;j<=12;j++){ const th=Math.asin(PQ.DMAX/PQ.R)*(1-j/12); D.push(PQ.DMAX-PQ.R*Math.sin(th)); } D.push(2.6,3.3,4); const pos=[],uv=[],cl=[],ix=[],n=D.length, tile=col('#2d6fa8'), wall=col('#cfe9ea');
+    ring.forEach((r,k)=>D.forEach((d,j)=>{ const x=r[0]+r[2]*(P.w-d),z=r[1]+r[3]*(P.w-d),dp=poolDepth(Math.min(x,P.x1-1e-4),r[0]===P.x1?P.z+(z-P.z)*0.9999:z); pos.push(x,C-(j?dp:0),z); uv.push(k*0.3,j*0.16); const c=j&&j<5?tile:wall; cl.push(c.r,c.g,c.b); if(k&&j){ const a=(k-1)*n+j-1; ix.push(a,a+n,a+1,a+1,a+n,a+n+1); } }));
+    const ge=new THREE.BufferGeometry(); ge.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); ge.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2)); ge.setAttribute('color',new THREE.Float32BufferAttribute(cl,3)); ge.setIndex(ix); ge.computeVertexNormals(); g.add(mesh(ge,std(makeConcrete('#d9ecec',false,91),{roughness:0.55,side:THREE.DoubleSide}),false));
+    { const m=mesh(new THREE.CircleGeometry(0.22,20),mat('#3a4148'),false); m.rotation.x=-HALF; m.position.set(P.x,C-P.deep+0.015,P.z); g.add(m); const w=mesh(new THREE.CircleGeometry(1.15,28),mat('#5f9fb4',{roughness:0.05,transparent:true,opacity:0.55}),false); w.rotation.x=-HALF; w.position.set(P.x-0.5,C-P.deep+0.01,P.z+0.3); g.add(w); }
+    // diving board, deck chairs, a cooler and a beach ball
+    b.at(frame(P.x-P.w-0.9,P.z,HALF)); b.box('conc',-0.35,0.35,C,C+0.42,-0.7,0.1,'#cfc8bc',0.5); b.box('paint',-0.25,0.25,C+0.42,C+0.48,-0.8,1.7,'#7cc4e8');
+    for(const [x,z,r,c] of [[-37.5,-46,0.2,'#e0563c'],[-40,-45.6,-0.1,'#3b7fc4']]){ b.at(frame(x,z,PI+r)); b.box('paint',-0.32,0.32,C+0.28,C+0.33,-0.9,0.5,c); b.quad('paint',[0.32,C+0.3,0.5],[-0.32,C+0.3,0.5],[-0.32,C+0.95,1.05],[0.32,C+0.95,1.05],c); b.quad('paint',[-0.32,C+0.3,0.5],[0.32,C+0.3,0.5],[0.32,C+0.95,1.05],[-0.32,C+0.95,1.05],c); for(const s of [-1,1]) for(const q of [-0.8,0.45]) b.box('paint',s*0.29-0.02,s*0.29+0.02,C,C+0.28,q-0.02,q+0.02,'#d5d8dc'); }
+    b.at(frame(-38.8,-44.6,0.3)).box('paint',-0.35,0.35,C,C+0.36,-0.22,0.22,'#c8322e').box('paint',-0.37,0.37,C+0.36,C+0.44,-0.24,0.24,'#f1ece2');
+    { const m=mesh(new THREE.SphereGeometry(0.28,18,14),mat('#ffd23f',{roughness:0.4})); m.position.set(-35.4,C+0.28,-62.4); g.add(m); }
+    for(const [x,z] of [[-53.4,-64.4],[-53.4,-45]]) for(const [q,h] of [[0,1.3],[0.5,1],[-0.45,0.9]]){ const m=mesh(new THREE.SphereGeometry(0.7,10,8),mat(['#4d7a2f','#5a8a38'][q>0?1:0],{roughness:1})); m.scale.y=h; m.position.set(x+q*0.7,C+0.55*h,z+q); g.add(m); }
+  }
 
   /* --- back fences, hedges, barricades --- */
   { const zl=CC[1]+Math.sqrt(YR*YR-(-WX-CC[0])**2), a0=Math.atan2(0,1), a1=Math.atan2(zl-CC[1],-WX-CC[0])-TAU, n=26; const pts=[[WX+0.1,0]]; for(let i=0;i<=n;i++){ const a=a0+(a1-a0)*i/n; pts.push([CC[0]+Math.cos(a)*(YR+0.1),CC[1]+Math.sin(a)*(YR+0.1)]); } pts.push([-WX-0.1,0]);
-    for(let i=0;i<pts.length-1;i++) fence(pts[i],pts[i+1]); }
+    for(let i=0;i<pts.length-2;i++) fence(pts[i],pts[i+1]); const x=-WX-0.1, e=pts[pts.length-2]; fence(e,[x,YARD.gate[0]]); fence([x,YARD.gate[1]],[x,0]); yard(); }
   for(const s of [-1,1]){ const x=s*(WX+0.45); hedge([x,0],[x,CZ0-0.2]); hedge([x,CZ1+0.2],[x,SZ+0.9]);
     for(let k=0;k<5;k++){ const o=frame(s*(WX+0.25),CZ0+1.4+k*2.3,-s*HALF); b.at(o); for(const y of [0.55,0.9]) for(let j=0;j<8;j++) b.box('paint',-1+j*0.25,-0.75+j*0.25,y,y+0.22,-0.03,0.03,(j+(y>0.6?1:0))%2?'#f2efe8':'#ee6a1f'); for(const t of [-0.85,0.85]){ b.box('wood',t-0.04,t+0.04,0,1.15,-0.35,-0.27,'#caa27a'); b.box('wood',t-0.04,t+0.04,0,1.15,0.27,0.35,'#caa27a'); b.box('wood',t-0.04,t+0.04,0.35,0.43,-0.3,0.3,'#caa27a'); } } }
   hedge([-WX-0.5,SZ+0.45],[WX+0.5,SZ+0.45]);
@@ -172,7 +212,7 @@ function build(g){
   b.at(PAD6).box('wood',-1,1,C,C+0.24,-3.1,3.1,'#e9d0a8',0.35); for(const s of [-1,1]) b.box('paint',s-0.03,s+0.03,C+0.2,C+0.252,-3.1,3.1,'#8d9298');
   { b.at(DBOX); const cs=['#2d62b0','#c8322e','#2f8a4e','#e0a82c']; for(let i=0;i<4;i++){ const z=-2.1+i*1.4; b.box('paint',-0.2,0.2,C,C+0.4,z-0.2,z+0.2,cs[i]); for(let k=0;k<3;k++) b.box('paint',-0.21,0.21,C+0.08+k*0.11,C+0.13+k*0.11,z-0.14,z+0.14,'#1d1c22'); } b.box('wood',-0.45,0.45,C+0.4,C+0.45,-2.6,2.6,'#e6c79c',0.35); }
   { b.at(TABLE); const c='#b07a4a'; b.box('wood',-0.45,0.45,C+0.68,C+0.74,-1.7,1.7,c,0.4); for(const s of [-1,1]){ b.box('wood',s*0.8-0.2,s*0.8+0.2,C+0.37,C+0.42,-1.7,1.7,c,0.4); for(const z of [-1.2,1.2]) b.box('wood',s*0.45-0.05,s*0.45+0.05,C,C+0.7,z-0.05,z+0.05,c,0.4); } for(const z of [-1.2,1.2]) b.box('wood',-0.95,0.95,C+0.29,C+0.37,z-0.05,z+0.05,c,0.4); }
-  for(const r of RAILS) if(!r.ledge&&r.id!=='net') addRailMesh(g,r,mat(r.color,{metalness:0.5,roughness:0.45}),3);
+  for(const r of RAILS) if(r.id==='pool') g.add(cyl(r.a,r.b,r.r,mat(r.color,{roughness:0.6}),8)); else if(!r.ledge&&r.id!=='net') addRailMesh(g,r,mat(r.color,{metalness:0.5,roughness:0.45}),3);
   for(const [x,z0,z1] of [[8.6,-99,-88.5]]) for(const z of [z0+0.3,(z0+z1)/2,z1-0.3]) b.at(O).box('wood',x-0.4,x+0.4,0,0.05,z-0.06,z+0.06,'#caa27a');
 
   /* --- hockey net, sticks and an orange ball --- */
@@ -198,7 +238,7 @@ function build(g){
   /* --- trees: clumps of leaf cards, plus the evergreens behind the right-hand houses --- */
   trees(TREES);
   { const r=rng(23), at=[[],[]]; const put=(x,z,s)=>at[r()*2|0].push([x,z,s]);
-    for(let i=0;i<150;i++) put(33.5+r()*26,24-r()*170,0.8+r()*0.6); for(let i=0;i<120;i++){ const a=(-75+r()*170)*PI/180,q=YR+3+r()*24; put(CC[0]+Math.sin(a)*q,CC[1]-Math.cos(a)*q,0.8+r()*0.6); } for(let i=0;i<40;i++) put(-60-r()*50,40-r()*170,0.7+r()*0.5); for(let i=0;i<40;i++) put(-90+r()*180,46+r()*30,0.7+r()*0.5);
+    for(let i=0;i<150;i++) put(33.5+r()*26,24-r()*170,0.8+r()*0.6); for(let i=0;i<120;i++){ const a=(-75+r()*170)*PI/180,q=YR+3+r()*24; put(CC[0]+Math.sin(a)*q,CC[1]-Math.cos(a)*q,0.8+r()*0.6); } for(let i=0;i<40;i++) put(-76-r()*40,40-r()*170,0.7+r()*0.5); for(let i=0;i<40;i++) put(-90+r()*180,46+r()*30,0.7+r()*0.5);
     spruces(at); }
 
   /* --- street furniture and early-2000s bits --- */
@@ -232,7 +272,7 @@ function build(g){
   decal(8.6,-102,2.2,1.4,-0.5,chalk(300,190,(x,k)=>{ k(2); text(x,'CAR!!',150,95,92); },8));
   decal(NET.x,NET.z+0.55,2.6,1.5,0,chalk(330,190,(x,k)=>{ k(2); x.beginPath(); x.moveTo(20,10); x.bezierCurveTo(20,240,310,240,310,10); x.stroke(); k(1); path(x,[[10,14],[320,14]]); },9));
 
-  done();
+  done(); NPC.dog=dog('#c9a26a'); g.add(NPC.dog.o); NPC.group=g;
   return {sky,update};
 }
 
@@ -247,8 +287,10 @@ registerLevel({
     {ch:'T', p:[NET.x,3,NET.z]},                        // over the hockey net
     {ch:'E', p:[-WX+3.5,1.2,-49.9]},                    // all the way up a driveway
   ],
+  tape:{p:[-44,1.2,-55]},                               // the camcorder, floating over the deep end of the pool
+  npc:NPC,
   goals:{hs:8000, pro:25000, combo:3000, rail:{label:'Grind the hockey net', ids:['net']}},
-  spawn:[0,-1], spawnYaw:PI, bounds:{x:WX,z:125}, box:{x0:CC[0]-YR,x1:WX,z0:CC[1]-YR,z1:SZ},
+  spawn:[0,-1], spawnYaw:PI, bounds:{x:WX,z:125}, box:{x0:YARD.x0,x1:WX,z0:CC[1]-YR,z1:SZ},
   env:{fog:['#d9dcd2',110,560], background:null, exposure:0.95},
   build,
   /* Free-skate lessons. {ollie}, {flip}… become the right key or controller button.
