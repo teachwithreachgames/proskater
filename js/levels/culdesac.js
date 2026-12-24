@@ -122,7 +122,9 @@ const RUNS=[], CUTS=[];
       if(run) run.push(b); }
     if(run) RUNS.push(run); };
   walk(EDGE); walk([[-70,CZ1],[70,CZ1]]); }
-RUNS.forEach((r,i)=>{ for(let k=0;k<r.length-1;k++){ const a=r[k],b=r[k+1]; if(Math.hypot(b[0]-a[0],b[1]-a[1])<0.02) continue; RAILS.push({id:'curb',chain:'curb'+i,a:[a[0],C,a[1]],b:[b[0],C,b[1]],ledge:true}); } });
+// the drawn curb carries on down the cross street, but grinds stop at the barricades
+const inX=(p,q)=>{ const m=WX-0.8; if(Math.abs(p[0])<=m) return p; const x=clamp(p[0],-m,m); return [x,p[1]+(q[1]-p[1])*(x-p[0])/((q[0]-p[0])||1)]; };
+RUNS.forEach((r,i)=>{ for(let k=0;k<r.length-1;k++){ const a=inX(r[k],r[k+1]),b=inX(r[k+1],r[k]); if(Math.hypot(b[0]-a[0],b[1]-a[1])<0.02) continue; RAILS.push({id:'curb',chain:'curb'+i,a:[a[0],C,a[1]],b:[b[0],C,b[1]],ledge:true,reach:1.3}); } });
 const edge=(id,o,X,Z0,Z1,y,ex)=>{ const a=wld(o,X,Z0),b=wld(o,X,Z1); RAILS.push(Object.assign({id,a:[a[0],y,a[1]],b:[b[0],y,b[1]],ledge:true},ex||{})); };
 edge('cbox',CBOX,-0.85,-3.4,3.4,0.5); edge('cbox',CBOX,0.85,-3.4,3.4,0.5);
 RAILS.push({id:'crail',a:[8.6,0.42,-99],b:[8.6,0.42,-88.5],color:'#d7dade',r:0.035});
@@ -371,7 +373,7 @@ registerLevel({
   lessons:[
     {title:'Push and turn', text:'Hold {up} to push. Steer with {turn}.', need:{move:true}},
     {title:'Ollie', text:'Hold {ollie} to crouch, let go to jump. Pop over the hockey sticks.', need:{ollie:true}, at:[0,1.3,-15]},
-    {title:'Grind the curb', text:'Ride beside the curb, ollie, then hold {grind}. Balance with {turn}.', need:{grind:['curb'],time:0.4}, at:[RW,1.5,-27]},
+    {title:'Grind the curb', text:'Ride beside the curb, ollie, then hold {grind}. Balance with {turn}.', need:{grind:['curb'],time:0.25}, at:[RW,1.5,-27]},
     {title:'Kickflip', text:'Ollie, let go of the directions, then tap {flip} right away.', need:{flip:'Kickflip'}, at:[0,1.8,-39]},
     {title:'Grab', text:'Hit the ramp with speed. In the air hold {grab}, then let go before you land.', need:{grab:true}, at:[0,2.2,-56]},
     {title:'Manual', text:'Rolling on flat ground, hold {grab}. Balance with {pitch} for one second, then let go.', need:{manual:1}, at:[PAD6.x,1.9,PAD6.z]},

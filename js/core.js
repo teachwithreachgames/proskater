@@ -25,7 +25,7 @@ const G=14, STEP=0.45, SPIN=7.4;
    Each file in js/levels/ adds one entry to LEVELS. A level provides:
      id, name, tag, eyebrow, lede     – menu text
      H(x,z)                           – ground height (30 = solid wall)
-     rails[]                          – grindable segments {id,a,b,...}
+     rails[]                          – grindable segments {id,a,b,...}; reach = how far away it catches (default 0.8 m)
      letters[]                        – S-K-A-T-E positions
      goals {hs,pro,combo,rail:{label,ids}}
      spawn [x,z], spawnYaw, bounds {x,z}, ceiling (optional)
