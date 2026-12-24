@@ -39,6 +39,7 @@ function goalList(){
     {id:'skate', label:'Collect S‑K‑A‑T‑E'},
     {id:'combo', label:'Land a '+fmt(g.combo)+' combo'},
     {id:'rail', label:g.rail.label},
+    ...(LEVEL.tape?[{id:'tape', label:'Find the hidden tape'}]:[]),
   ];
 }
 
@@ -77,6 +78,12 @@ function buildLetters(L,group){
   }
   return out;
 }
+/* The hidden tape: a camcorder floating somewhere you have to look for. */
+function buildTape(L,group){
+  if(!L.tape) return null; const g=new THREE.Group(), cam=makeCamcorder(); g.position.set(...L.tape.p); g.add(cam); cam.rotation.x=0.12;
+  const ring=new THREE.Mesh(new THREE.TorusGeometry(0.85,0.03,8,40),new THREE.MeshBasicMaterial({color:col('#7fd0ff'),transparent:true,opacity:0.7,fog:false})); g.add(ring); group.add(g); return {g,cam,ring,y:L.tape.p[1]};
+}
+function takeTape(){ const T=cur.tape; T.g.visible=false; goalDone('tape'); const v=$('vcr'); v.hidden=false; v.classList.remove('go'); void v.offsetWidth; v.classList.add('go'); clearTimeout(takeTape.t); takeTape.t=setTimeout(()=>{ v.hidden=true; },3600); }
 function loadLevel(id){
   const L=LEVELS[id]||LEVELS[LEVEL_ORDER[0]];
   if(cur) scene.remove(cur.group);
@@ -84,7 +91,7 @@ function loadLevel(id){
   if(!built[L.id]){
     const group=new THREE.Group();
     const res=L.build(group)||{};
-    built[L.id]={group, sky:res.sky||null, update:res.update||null, letters:buildLetters(L,group)};
+    built[L.id]={group, sky:res.sky||null, update:res.update||null, letters:buildLetters(L,group), tape:buildTape(L,group)};
   }
   cur=built[L.id]; scene.add(cur.group);
   letterObjs=cur.letters;
@@ -315,6 +322,7 @@ function update(dt){
   lessonTick(dt); if(HOOK.tick) HOOK.tick(dt);
   // letters
   for(const L of letterObjs){ if(L.got) continue; tA.copy(S.pos); tA.y+=0.9; if(tA.distanceTo(L.g.position)<1.4){ L.got=true; L.g.visible=false; blip('chime'); toast(`${L.ch} collected`); renderGoals(); if(letterObjs.every(l=>l.got)) goalDone('skate'); } }
+  if(cur.tape&&cur.tape.g.visible){ tA.copy(S.pos); tA.y+=0.9; if(tA.distanceTo(cur.tape.g.position)<1.4) takeTape(); }
   if(!isFinite(S.pos.x+S.pos.y+S.pos.z)||S.pos.y<-5){ resetSkater(); }
 }
 
@@ -457,7 +465,7 @@ function updateSparks(dt){
   for(let i=0;i<s.N;i++){ if(s.life[i]<=0) continue; s.life[i]-=dt; if(s.life[i]<=0){ s.pos[i*3+1]=-100; continue; } s.vel[i*3+1]-=12*dt; s.pos[i*3]+=s.vel[i*3]*dt; s.pos[i*3+1]+=s.vel[i*3+1]*dt; s.pos[i*3+2]+=s.vel[i*3+2]*dt; }
   s.geo.attributes.position.needsUpdate=true;
 }
-function updateLetters(dt){ for(const L of letterObjs){ if(L.got) continue; L.g.rotation.y+=dt*1.6; L.g.position.y=L.base+Math.sin(now*2+L.base)*0.15; L.ring.rotation.z+=dt; } }
+function updateLetters(dt){ for(const L of letterObjs){ if(L.got) continue; L.g.rotation.y+=dt*1.6; L.g.position.y=L.base+Math.sin(now*2+L.base)*0.15; L.ring.rotation.z+=dt; } const T=cur&&cur.tape; if(T&&T.g.visible){ T.cam.rotation.y+=dt*1.3; T.g.position.y=T.y+Math.sin(now*2)*0.1; T.ring.rotation.y-=dt*0.9; T.cam.userData.led.visible=now%1<0.6; } }
 
 /* ---------------- audio ---------------- */
 let AC=null, rollG=null, grindG=null, muted=false;
@@ -555,6 +563,7 @@ function startGame(m){
   if(HOOK.start) HOOK.start(); $('home').hidden=true; $('career').hidden=true; initAudio(); mode=m; paused=false; score=0; bestCombo=0; timeLeft=120; timeUp=false; lastScore=-1; lastTime=-1;
   for(const k in goalsDone) delete goalsDone[k];
   for(const L of letterObjs){ L.got=false; L.g.visible=true; }
+  if(cur.tape) cur.tape.g.visible=true; $('vcr').hidden=true;
   resetSkater(); snapCamera(); renderGoals(); lessonStart(m);
   $('stamp').textContent=LEVEL.stamp||'';
   $('menu').hidden=true; $('over').hidden=true; $('pause').hidden=true; $('hud').hidden=false;
@@ -586,7 +595,7 @@ $('homeFree').onclick=toMenu;
 $('menuBack').onclick=toHome;
 function togglePause(){
   PAD.lockMenus(150);
-  if(mode!=='run'&&mode!=='free') return;
+  if((mode!=='run'&&mode!=='free')||(HOOK.talking&&HOOK.talking())) return;
   paused=!paused; $('pause').hidden=!paused; if(paused){ for(const k in held) held[k]=false; const lb=$('lessonBtn'), job=HOOK.inCareer&&HOOK.inCareer(); $('toMenu').textContent=job?(job==='route'?'Quit this shift':'Back to your week'):'Main menu'; $('restart').textContent=job==='route'?'Restart shift':'Restart'; lb.hidden=!(LEVEL.lessons&&mode==='free'&&(LS.on||!job)); lb.textContent=LS.on?'Skip lessons':'Replay lessons'; $('resume').focus(); } else canvas.focus();
 }
 $('startRun').onclick=()=>startGame('run');
@@ -618,6 +627,7 @@ const KEYMAP={ArrowUp:'up',KeyW:'up',ArrowDown:'down',KeyS:'down',ArrowLeft:'lef
 addEventListener('keydown',e=>{
   if(e.target.tagName==='INPUT') return;
   if(e.code==='Escape'&&CREATOR.open){ CREATOR.back(); return; }
+  if(HOOK.talking&&HOOK.talking()){ if(e.code==='Escape') QUEST.close(); return; }
   if(e.code==='Escape'||e.code==='KeyP'){ togglePause(); e.preventDefault(); return; }
   if(e.code==='KeyM'){ muted=!muted; toast(muted?'Sound off':'Sound on'); return; }
   const k=KEYMAP[e.code]; if(!k) return;
@@ -640,8 +650,8 @@ const visible=id=>!$(id).hidden;
 PAD.init({
   press,release,playing,pause:togglePause,
   inGame:()=>mode==='run'||mode==='free',
-  overlay:()=>{ const id=['creator','pause','over','career','home','menu'].find(visible); return id?$(id):null; },
-  back:()=>{ if(CREATOR.open) CREATOR.back(); else if(visible('pause')) togglePause(); else if(visible('over')) toMenu(); else if(HOOK.back&&HOOK.back()) return; else if(visible('menu')) toHome(); },
+  overlay:()=>{ const id=['creator','talk','pause','over','career','home','menu'].find(visible); return id?$(id):null; },
+  back:()=>{ if(CREATOR.open) CREATOR.back(); else if(HOOK.talking&&HOOK.talking()) QUEST.close(); else if(visible('pause')) togglePause(); else if(visible('over')) toMenu(); else if(HOOK.back&&HOOK.back()) return; else if(visible('menu')) toHome(); },
   tab:d=>{ if(CREATOR.open) CREATOR.tab(d); },
 });
 
@@ -673,6 +683,7 @@ Promise.race([fontReady,new Promise(r=>setTimeout(r,1800))]).catch(()=>{}).then(
 
 // What career.js needs from the game.
 window.GAME={S,bail,loadLevel,startGame,toast,flash,blip,toHome,toScreen,goalsDone,renderGoals,playing,key:btnName,creator:openCreator,hasSkater:()=>made,skaterName:()=>skater&&skater.name||'',
+  lessonOn:()=>LS.on, hold:v=>{ paused=v; if(v){ for(const k in held) held[k]=false; S.charging=false; S.pushing=false; } else canvas.focus(); PAD.lockMenus(250); },
   lessonsLeft:()=>{ try{ return (+localStorage.getItem(lessonKey())||0)<LEVEL.lessons.length; }catch(e){ return true; } }, skipLessons:()=>{ LS.i=LEVEL.lessons.length; lessonSave(); }};
 window.CAREER_SUMMARY=()=>CAREER.summary();
 

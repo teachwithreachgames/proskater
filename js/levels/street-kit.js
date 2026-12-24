@@ -145,10 +145,14 @@ function kit(g,C){
   const cans=(x,z)=>{ for(const k of [0,0.62]){ const m=mesh(new THREE.CylinderGeometry(0.27,0.22,0.78,14),mat(k?'#4a4f53':'#2f5a41',{roughness:0.7})); m.position.set(x,C+0.39,z+k); g.add(m); const l=mesh(new THREE.CylinderGeometry(0.29,0.29,0.06,14),mat('#33373a')); l.position.set(x,C+0.8,z+k); g.add(l); } put(lawnSpot(x,z-0.65,0.2),B=>{ B('paint',-0.2,0.2,C,C+0.3,-0.28,0.28,'#2560b8'); B('paint',-0.14,0.14,C+0.3,C+0.38,-0.2,0.2,'#e8e4d8'); }); };
   const decal=(x,z,w,h,r,t)=>{ const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshStandardMaterial({map:t,transparent:true,depthWrite:false,roughness:1,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3})); m.rotation.set(-HALF,0,r); m.position.set(x,0.012,z); m.receiveShadow=true; g.add(m); };
 
+  // a dog, facing +z: {o, legs, tail}
+  const dog=(fur0='#9a6a3c')=>{ const o=new THREE.Group(), fur=mat(fur0,{roughness:1}), dk=mat('#4b3220',{roughness:1}), bx=(w,h,d,x,y,z,m,p=o)=>{ const q=mesh(new THREE.BoxGeometry(w,h,d),m); q.position.set(x,y,z); p.add(q); return q; };
+    bx(0.24,0.24,0.62,0,0.44,0,fur); const hd=new THREE.Group(); hd.position.set(0,0.62,0.34); bx(0.2,0.2,0.22,0,0,0.04,fur,hd); bx(0.11,0.1,0.14,0,-0.04,0.2,dk,hd); for(const s of [-1,1]) bx(0.05,0.13,0.08,s*0.1,0.06,-0.02,dk,hd); o.add(hd); bx(0.26,0.05,0.12,0,0.54,0.2,mat('#d8262c'));
+    const legs=[]; for(const s of [-1,1]) for(const z of [0.22,-0.24]){ const l=new THREE.Group(); l.position.set(s*0.08,0.36,z); bx(0.07,0.36,0.08,0,-0.18,0,fur,l); o.add(l); legs.push(l); } const tail=new THREE.Group(); tail.position.set(0,0.52,-0.3); bx(0.05,0.05,0.26,0,0.05,-0.12,fur,tail); o.add(tail); return {o,legs,tail}; };
   const done=()=>{ b.done(g,M); g.traverse(o=>{ if(o.material===M.leaf) o.customDepthMaterial=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking,map:M.leaf.map,alphaTest:0.45,side:THREE.DoubleSide}); }); };
   // sunlight follows the skater so shadows stay sharp
   function update(dt,now,pos){ const p=pos||new V3(), s=2*34/2048*8; sun.target.position.set(Math.round(p.x/s)*s,0,Math.round(p.z/s)*s); sun.position.copy(sun.target.position).addScaledVector(SUND,75); }
-  return {b,O,M,std,mSteel,mBlack,mRed,sky,shape,curbs,driveway,house,garage,line,fence,hedge,car,trees,spruces,lamp,put,lawnSpot,txt,cans,decal,done,update};
+  return {b,O,M,std,mSteel,mBlack,mRed,sky,shape,curbs,driveway,house,garage,line,fence,hedge,car,trees,spruces,lamp,put,lawnSpot,txt,cans,decal,dog,done,update};
 }
 return {loc,wld,frame,cv,flatTex,makeNetTex,makeLeaves,sign,chalk,path,text,Batch,kit};
 })();

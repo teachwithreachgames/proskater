@@ -87,7 +87,7 @@ for(const h of HOUSES) h.way=nearest(h.box.x,h.box.z,0,CUM[6]);
 /* ---------------- build ---------------- */
 const VIEW={};                                          // moving parts, filled in by build()
 function build(g){
-  const {b,O,M,mSteel,mBlack,sky,shape,curbs,driveway,house,garage,fence,car,trees,spruces,lamp,cans,decal,done,update}=kit(g,C);
+  const {b,O,M,mSteel,mBlack,sky,shape,curbs,driveway,house,garage,fence,car,trees,spruces,lamp,cans,decal,dog,done,update}=kit(g,C);
   b.quad('road',[-300,0,300],[300,0,300],[300,0,-300],[-300,0,-300],'#ffffff',1/7);
   // curbs with a dip at each driveway, and lawns cut to match
   const cut=(P)=>{ const runs=[], lawn=[]; let run=[P[0]]; const isCut=(x,z)=>onDrive(x,z)!==null, push=p=>{ const q=lawn[lawn.length-1]; if(!q||Math.hypot(p[0]-q[0],p[1]-q[1])>0.005) lawn.push(p); }; push(P[0]); let was=false;
@@ -122,9 +122,7 @@ function build(g){
 
   /* --- things to dodge --- */
   VIEW.cars=[car(frame(0,0,0),'sedan','#2f6fb5'),car(frame(0,0,0),'coupe','#d9772b')];
-  { const o=new THREE.Group(), fur=mat('#9a6a3c',{roughness:1}), dk=mat('#4b3220',{roughness:1}), bx=(w,h,d,x,y,z,m,p=o)=>{ const q=mesh(new THREE.BoxGeometry(w,h,d),m); q.position.set(x,y,z); p.add(q); return q; };
-    bx(0.24,0.24,0.62,0,0.44,0,fur); const hd=new THREE.Group(); hd.position.set(0,0.62,0.34); bx(0.2,0.2,0.22,0,0,0.04,fur,hd); bx(0.11,0.1,0.14,0,-0.04,0.2,dk,hd); for(const s of [-1,1]) bx(0.05,0.13,0.08,s*0.1,0.06,-0.02,dk,hd); o.add(hd); bx(0.26,0.05,0.12,0,0.54,0.2,mat('#d8262c'));
-    const legs=[]; for(const s of [-1,1]) for(const z of [0.22,-0.24]){ const l=new THREE.Group(); l.position.set(s*0.08,0.36,z); bx(0.07,0.36,0.08,0,-0.18,0,fur,l); o.add(l); legs.push(l); } const tail=new THREE.Group(); tail.position.set(0,0.52,-0.3); bx(0.05,0.05,0.26,0,0.05,-0.12,fur,tail); o.add(tail); g.add(o); VIEW.dog={o,legs,tail}; }
+  VIEW.dog=dog(); g.add(VIEW.dog.o);
   VIEW.cans=[]; for(let i=0;i<3;i++){ const o=new THREE.Group(), c=mesh(new THREE.CylinderGeometry(0.27,0.22,0.72,14),mat(['#2f5a41','#4a4f53','#2560b8'][i],{roughness:0.7})), l=mesh(new THREE.CylinderGeometry(0.29,0.29,0.06,14),mat('#33373a')); c.position.y=0.36; l.position.y=0.75; o.add(c,l); g.add(o); VIEW.cans.push(o); }
   { const N=90, pos=new Float32Array(N*3), ge=new THREE.BufferGeometry(); ge.setAttribute('position',new THREE.BufferAttribute(pos,3)); const p=new THREE.Points(ge,new THREE.PointsMaterial({color:col('#d9f1ff'),size:0.1,transparent:true,opacity:0.85,depthWrite:false})); p.frustumCulled=false; g.add(p); const h=mesh(new THREE.CylinderGeometry(0.08,0.12,0.14,10),mat('#e0b02c')); g.add(h); VIEW.spray={p,pos,N,h}; }
   done(); JOB.reset(1);

@@ -18,8 +18,11 @@
   <div id="stamp" aria-hidden="true"></div>
   <ul id="goals"></ul>
   <div id="lesson" hidden><span id="lessonN"></span><b id="lessonT"></b><p id="lessonP"></p></div>
+  <div id="vcr" hidden aria-hidden="true"><i></i><i></i><i></i><i></i><b>REC</b><span>TAPE FOUND</span></div>
   <div id="job" hidden><span id="jobN"></span><div class="job-r"><div><b id="jobD"></b><span>delivered</span></div><div><b id="jobP"></b><span>papers left</span></div><div><b id="jobT"></b><span>tips</span></div></div><p id="jobH"></p></div>
-  <div id="throwHint" hidden></div>
+  <div id="quest" hidden><div class="q-top"><b id="questN"></b><span id="questH" role="img"></span></div><p id="questT"></p></div>
+  <div id="throwHint" class="hint" hidden></div>
+  <div id="talkHint" class="hint" hidden></div>
   <div id="combo" class="shadowed" hidden><div id="comboTricks"></div><div id="comboPts"></div></div>
   <div id="balance" hidden><div id="balTrack"><div id="balNeedle"></div></div></div>
   <div id="flash" class="shadowed"></div>
@@ -39,6 +42,12 @@
   <button class="a a-gr" id="grindBtn" data-k="grind">Grind</button>
   <button class="pause" id="touchPause" aria-label="Pause">II</button>
 </div>
+
+<section id="talk" hidden role="dialog" aria-labelledby="talkN">
+  <b id="talkN"></b>
+  <div id="talkB"></div>
+  <div class="btns" id="talkR"></div>
+</section>
 
 <section class="overlay" id="home">
   <div class="panel">
@@ -157,5 +166,6 @@
 <script src="js/gamepad.js"></script>
 <script src="js/game.js"></script>
 <script src="js/career.js"></script>
+<script src="js/sidequest.js"></script>
 </body>
 </html>

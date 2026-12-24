@@ -10,6 +10,7 @@ A browser skateboarding game built with three.js. Open `index.html` to play, eit
 Goal: save $60 for a new board ($45) and a contest entry at Delaney ($15).
 1. Skate the paper route: $30 base pay, plus $1 for each of 10 papers that lands in a yellow mailbox.
 2. Skate the cul-de-sac challenges: $4 each, paid once.
+   Side quest: Mr. Tornado, at the second house from the corner, pays you to walk his dog once a week: $3, plus $1 for each heart left (up to $6).
 3. Plan the week: pay the $10 phone bill, choose $5, $15 or $25 for snacks and fun, and save the rest.
 4. Repeat until the goal is reached, then see a review of where the money went.
 
@@ -23,6 +24,10 @@ There is no game over: a player who spends too much just works more weeks. After
 - **Delaney** (Level 2): the skatepark behind Delaney Arena in Thunder Bay, with the garage door open so you can skate inside. Outside: pyramid, kicker onto the grass, hill with a rail, grind box, flat rail and the sloped entrance. Inside: the rink floor with grindable boards all the way around, a 3.5 m vert half pipe, a funbox with a rail, a manual pad, an ice resurfacer to jump, bleachers and benches. Sizes are estimated from photos and stretched about 30%.
 
 Each level has five goals: a high score, a pro score, collecting S‑K‑A‑T‑E, landing a big combo, and grinding one signature rail. Best scores are saved separately for each level.
+
+The Cul-de-sac also has a hidden camcorder tape, in a drained pool behind one of the houses. To hide a tape in another level, add `tape:{p:[x,height,z]}` to that level.
+
+Walking the dog (Cul-de-sac): skate up to Mr. Tornado and press grind to talk. Stop at each sniffing spot, then bring the dog home. Pulling hard on the leash or falling costs a heart. It works in free skate too, without pay. The dog's stops and Mr. Tornado's words are at the top of `js/sidequest.js`; which side of the street he lives on is `NPC` in `js/levels/culdesac.js`.
 
 ## Create a skater
 The creator opens when you start a career, or from the skater button on the main menu. It has three steps:
@@ -68,6 +73,7 @@ js/creator.js            create-a-skater screens
 js/gamepad.js            controller support
 js/game.js               physics, tricks, scoring, camera, audio, HUD, menus, input
 js/career.js             career mode: story, budget screens, saving
+js/sidequest.js          Mr. Tornado and the dog walk
 js/models/*.js           the .glb models, packed so the game runs by double-clicking index.html
 assets/*.glb             the original models
 tools/pack-models.js     rebuilds js/models from assets (run: node tools/pack-models.js)

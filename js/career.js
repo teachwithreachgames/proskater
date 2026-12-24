@@ -8,6 +8,7 @@ const CAREER={};
 (function(){
 const MONEY={
   base:30, tip:1, challenge:4, phone:10, board:45, entry:15,
+  dog:{base:3, heart:1},                                  // Mr. Tornado: flat pay, plus a tip per heart (3 hearts)
   fun:[
     {cost:5,  name:'Keep it cheap',  text:'Snacks from home and one slushie.'},
     {cost:15, name:'Hang out',       text:'A slice of pizza and a trip to the arcade.'},
@@ -15,14 +16,15 @@ const MONEY={
   ],
 };
 const GOAL=MONEY.board+MONEY.entry, KEY='proskater.career', QUICK=3;      // quick shifts open after this many full routes
-const CHAL={hs:'Score 8,000 points',pro:'Score 25,000 points',skate:'Collect S‑K‑A‑T‑E',combo:'Land a 3,000 combo',rail:'Grind the hockey net'};
+const CHAL={hs:'Score 8,000 points',pro:'Score 25,000 points',skate:'Collect S‑K‑A‑T‑E',combo:'Land a 3,000 combo',rail:'Grind the hockey net',tape:'Find the hidden tape'};
+const income=w=>w.base+w.tips+w.chal+(w.dog||0);          // everything earned in a week
 const $$=n=>'$'+n, plural=(n,w)=>n+' '+w+(n===1?'':'s');
 let st=null, playing=null, choice=null, at='';           // at: which screen is up, so Back knows where to go
 CAREER.MONEY=MONEY; Object.defineProperty(CAREER,'state',{get:()=>st}); Object.defineProperty(CAREER,'playing',{get:()=>playing});
 
 /* ---------------- saving ---------------- */
 const fresh=()=>({v:1,stage:'intro',week:1,saved:0,log:[],paid:{},routes:0,cur:newWeek(),bought:{}});
-function newWeek(){ return {route:false,base:0,tips:0,chal:0}; }
+function newWeek(){ return {route:false,base:0,tips:0,chal:0,dog:0,walked:false}; }
 function save(){ try{ localStorage.setItem(KEY,JSON.stringify(st)); }catch(e){} }
 function load(){ try{ const s=JSON.parse(localStorage.getItem(KEY)); if(s&&s.v===1&&Array.isArray(s.log)&&s.cur) return Object.assign(fresh(),s); }catch(e){} return null; }
 CAREER.summary=()=>{ const s=load(); if(!s) return ''; return s.stage==='done'?'Chapter 1 finished':s.stage==='intro'||s.stage==='lessons'||s.stage==='offer'?'Chapter 1 started':'Week '+s.week+' · '+$$(s.saved)+' of '+$$(GOAL)+' saved'; };
@@ -67,6 +69,7 @@ function hub(){
   const li=(done,t,s)=>{ const l=el('li',done?'done':''); l.append(el('span','box'),el('span',null,t),el('b',null,s)); todo.append(l); };
   li(c.route,c.route?'Paper route done':'Do your paper route',c.route?'+'+$$(c.base+c.tips):$$(MONEY.base)+' + tips');
   li(!left.length,left.length?'Skate challenges: '+plural(left.length,'one').replace(/ones?$/,'')+'left':'All skate challenges done',c.chal?'+'+$$(c.chal)+' this week':left.length?$$(MONEY.challenge)+' each, paid once':'');
+  if(st.met) li(!!c.walked,c.walked?'Dog walked':'Walk Mr. Tornado’s dog',c.walked?'+'+$$(c.dog):$$(MONEY.dog.base)+' + tip');
   li(false,'Plan your money',c.route?'Ready':'After your route');
   const b=[]; if(c.route) b.push(['Plan your money',plan]); else b.push(['Start paper route',routeInfo]);
   if(!c.route&&st.routes>=QUICK) b.push(['Quick shift ('+$$(MONEY.base)+', no tips)',quick,true]);
@@ -88,8 +91,8 @@ function payslip(note){ const c=st.cur; screen('Week '+st.week,'Payday',[note,sl
 
 /* ---------------- the budget ---------------- */
 function plan(){
-  const c=st.cur, inc=c.base+c.tips+c.chal, have=st.saved+inc-MONEY.phone; choice=null;
-  const top=slip([['Paper route',$$(c.base+c.tips)],...(c.chal?[['Skate challenges',$$(c.chal)]]:[]),['Phone bill (you have to pay this)',minus(MONEY.phone)],['Left to spend or save',$$(inc-MONEY.phone),'tot']]);
+  const c=st.cur, inc=income(c), have=st.saved+inc-MONEY.phone; choice=null;
+  const top=slip([['Paper route',$$(c.base+c.tips)],...(c.chal?[['Skate challenges',$$(c.chal)]]:[]),...(c.dog?[['Dog walking',$$(c.dog)]]:[]),['Phone bill (you have to pay this)',minus(MONEY.phone)],['Left to spend or save',$$(inc-MONEY.phone),'tot']]);
   const h=el('div','lbl','Snacks and fun: pick one'), g=el('div','fun'); g.setAttribute('role','radiogroup'); g.setAttribute('aria-label','Snacks and fun');
   const out=el('div','keep'); out.setAttribute('role','status');
   const paint=()=>{ const n=out; n.innerHTML=''; if(choice===null){ n.append(el('span',null,'Your choice decides how much you save this week.')); return; }
@@ -99,8 +102,8 @@ function plan(){
   screen('Week '+st.week,'Plan your money',[top,h,g,out],[['Lock it in',lock,false,true],['Back',hub,true]]); paint(); const f=g.querySelector('button:not(:disabled)'); if(f) f.focus({preventScroll:true});
 }
 function lock(){
-  if(choice===null||!st.cur.route) return; const c=st.cur, inc=c.base+c.tips+c.chal, keep=inc-MONEY.phone-choice; if(st.saved+keep<0) return;
-  st.log.push({week:st.week,base:c.base,tips:c.tips,chal:c.chal,phone:MONEY.phone,fun:choice,saved:keep}); st.saved+=keep; st.week++; st.cur=newWeek(); st.stage=st.saved>=GOAL?'goal':'week'; choice=null; save();
+  if(choice===null||!st.cur.route) return; const c=st.cur, inc=income(c), keep=inc-MONEY.phone-choice; if(st.saved+keep<0) return;
+  st.log.push({week:st.week,base:c.base,tips:c.tips,chal:c.chal,dog:c.dog||0,phone:MONEY.phone,fun:choice,saved:keep}); st.saved+=keep; st.week++; st.cur=newWeek(); st.stage=st.saved>=GOAL?'goal':'week'; choice=null; save();
   let msg; if(st.stage==='goal') msg='You did it. You have enough!'; else if(keep<=0) msg='You didn’t save anything this week. At this pace, you’ll never reach your goal. What could you change?'; else { const n=Math.ceil((GOAL-st.saved)/keep); msg='Keep this up and you’ll reach your goal in '+plural(n,'more week').replace('more weeks','more weeks')+'.'; }
   screen('End of week '+(st.week-1),keep>0?'You saved '+$$(keep):keep<0?'You used '+$$(-keep)+' of your savings':'Nothing saved',[jar(st.saved),msg],[[st.stage==='goal'?'Go to the skate shop':'Start week '+st.week,go]]);
 }
@@ -113,9 +116,9 @@ function goal(){
   screen('Chapter 1','You made it',[B.board?'The new board feels great. One thing left.':B.entry?'You’re in the contest. Now you need a board to ride.':'You saved up enough for both things on your list.',list],b);
 }
 /* How many weeks it would have taken with a different fun choice every week (same pay). */
-CAREER.whatIf=function(log,fun){ let s=0; for(let i=0;i<200;i++){ const w=log[Math.min(i,log.length-1)], inc=i<log.length?w.base+w.tips+w.chal:w.base+w.tips; s+=inc-MONEY.phone-fun; if(s>=GOAL) return i+1; } return Infinity; };
+CAREER.whatIf=function(log,fun){ let s=0; for(let i=0;i<200;i++){ const w=log[Math.min(i,log.length-1)], inc=i<log.length?income(w):w.base+w.tips; s+=inc-MONEY.phone-fun; if(s>=GOAL) return i+1; } return Infinity; };
 function review(){
-  const L=st.log, sum=k=>L.reduce((a,w)=>a+w[k],0), earned=sum('base')+sum('tips')+sum('chal'), fun=sum('fun'), phone=sum('phone'), n=L.length;
+  const L=st.log, sum=k=>L.reduce((a,w)=>a+(w[k]||0),0), earned=sum('base')+sum('tips')+sum('chal')+sum('dog'), fun=sum('fun'), phone=sum('phone'), n=L.length;
   const bars=el('div','bars'); for(const [t,v,c] of [['Your goal',GOAL,'a'],['Phone',phone,'b'],['Snacks and fun',fun,'c'],['Left over',st.saved,'d']]){ if(!v) continue; const r=el('div','bar'); r.append(el('span',null,t)); const o=el('div','bar-o'), i=el('i',c); i.style.width=v/earned*100+'%'; o.append(i); r.append(o,el('b',null,$$(v))); bars.append(r); }
   const cheap=CAREER.whatIf(L,MONEY.fun[0].cost), tip=cheap<n?'If you had picked the '+$$(MONEY.fun[0].cost)+' choice every week, it would have taken '+plural(cheap,'week')+' instead of '+n+'. Was the fun worth it? That’s up to you.':'You kept your spending low, so you couldn’t have done it much faster.';
   screen('Chapter 1 complete','Where your money went',['It took you '+plural(n,'week')+' and you earned '+$$(earned)+'.',bars,tip,'Next stop: the contest at Delaney. Chapter 2 is coming soon.'],
@@ -151,5 +154,9 @@ HOOK.leave=()=>{ if(!playing) return false; const r=playing; GAME.loadLevel('cul
 HOOK.back=()=>{ if($('career').hidden) return false; if(st.stage==='week'&&at!=='hub') hub(); else GAME.toHome(); return true; };
 HOOK.start=()=>{ playing=null; document.body.classList.remove('route'); $('job').hidden=true; $('throwHint').hidden=true; $('grindBtn').textContent='Grind'; };
 HOOK.inCareer=()=>playing;
+/* the dog walk (sidequest.js): can it pay right now? */
+CAREER.dog=()=>playing!=='skate'?'fun':st.stage==='week'?(st.cur.walked?'done':'pay'):st.stage==='lessons'||st.stage==='offer'?'later':'fun';
+CAREER.met=()=>{ if(playing==='skate'&&!st.met){ st.met=true; save(); } };
+CAREER.payDog=h=>{ const p=MONEY.dog.base+h*MONEY.dog.heart; st.cur.walked=true; st.cur.dog=p; save(); return p; };
 HOOK.restart=()=>{ if(playing==='route'){ route(); return true; } if(playing==='skate'){ skate(); return true; } return false; };
 })();
