@@ -175,7 +175,7 @@ function tryGrind(){
     if(t<(r.prev?0:0.25)||t>r.len-(r.next?0:0.25)) continue;
     tB.copy(r.A).addScaledVector(r.d,t);
     const dh=Math.hypot(S.pos.x-tB.x,S.pos.z-tB.z), dy=S.pos.y-tB.y;
-    if(dh<0.8&&dy>-0.5&&dy<1.1&&(S.state!=='air'||S.vel.y<3)){ lockRail(r,t); return true; }
+    if(dh<(r.reach||0.8)&&dy>-0.5&&dy<1.1&&(S.state!=='air'||S.vel.y<3)){ lockRail(r,t); return true; }
   }
   return false;
 }
