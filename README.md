@@ -17,6 +17,8 @@ Goal: save $60 for a new board ($45) and a contest entry at Delaney ($15).
 ### Skate shop
 Opens when the player reaches the chapter 1 goal, and stays open after that. A new board is a deck ($25), trucks ($12) and wheels ($8). The player picks one of four decks, a truck colour and a wheel colour, and sees them on a turning 3D board before paying. Parts are kept for good, so switching between owned parts is free, and the chosen board shows up in every level. After chapter 1, the player can keep working to earn money for more parts. Prices are `MONEY.parts` in `js/career.js`; the choices are the lists at the top of `js/board.js`.
 
+Donny works the counter. His look (`DONNY`) and what he says about each deck (`LIKES`) are at the top of `js/shop.js`.
+
 To add a deck: save the art as `assets/decks/name.jpg` (1280 × 334, lying on its side with the top of the picture to the right), run `node tools/pack-models.js`, and add a line to `DECKS` in `js/board.js`.
 
 There is no game over: a player who spends too much just works more weeks. After three routes a quick shift (base pay only) is offered. All amounts are in `MONEY` at the top of `js/career.js`. Progress is saved in the browser (`proskater.career` in localStorage).

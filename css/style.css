@@ -231,6 +231,11 @@ body.touch #quest{bottom:auto;top:calc(122px + env(safe-area-inset-top,0px));wid
 @keyframes vcr{0%{opacity:0}6%,84%{opacity:1}100%{opacity:0}}
 
 /* skate shop */
+#shSay{position:fixed;transform:translate(-50%,-100%);width:max-content;max-width:min(270px,70vw);background:#f6efe6;color:#1a1026;padding:9px 14px 10px;border-radius:6px;font-size:1.12rem;line-height:1.25;font-weight:600;pointer-events:none;box-shadow:0 6px 20px rgba(0,0,0,.4)}
+#shSay b{display:block;color:#c2410c;font-size:.95rem}
+#shSay::after{content:"";position:absolute;left:50%;top:100%;margin-left:-8px;border:8px solid transparent;border-top-color:#f6efe6;border-bottom:0}
+#shSay.below{max-width:52vw;font-size:.98rem;padding:6px 10px 7px} #shSay.below::after{top:auto;bottom:100%;border:8px solid transparent;border-bottom-color:#f6efe6;border-top:0}
+#shSay.pop{animation:say .22s ease-out} @keyframes say{from{opacity:0;transform:translate(-50%,-92%)}}
 .bar-o .e{background:#d58bff}
 #shop{touch-action:none} #shop .panel{touch-action:auto;gap:14px}
 #shBody{display:grid;gap:14px}
