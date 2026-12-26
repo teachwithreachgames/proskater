@@ -277,7 +277,7 @@ function build(g){
 }
 
 registerLevel({
-  id:'culdesac', name:'Cul-de-sac', tag:'Start here', eyebrow:'First level · Summer 2003',
+  id:'culdesac', name:'Cul-de-sac', tag:'Level 1', eyebrow:'Level 1 · Summer 2003',
   lede:'The street, the summer, and some plywood. Learn every trick in free skate, one step at a time, then grind the curbs, raid the driveways and boardslide the hockey net.',
   H:heightAt, rough, rails:RAILS, innerWalls:true, stamp:'JUL 19 2003  6:42 PM',
   letters:[
@@ -301,7 +301,7 @@ registerLevel({
     {title:'Grind the curb', text:'Ride beside the curb, ollie, then hold {grind}. Balance with {turn}.', need:{grind:['curb'],time:0.25}, at:[RW,1.5,-27]},
     {title:'Kickflip', text:'Ollie, let go of the directions, then tap {flip} right away.', need:{flip:'Kickflip'}, at:[0,1.8,-39]},
     {title:'Grab', text:'Hit the ramp with speed. In the air hold {grab}, then let go before you land.', need:{grab:true}, at:[0,2.2,-56]},
-    {title:'Manual', text:'Rolling on flat ground, hold {grab}. Balance with {pitch} for one second, then let go.', need:{manual:1}, at:[PAD6.x,1.9,PAD6.z]},
+    {title:'Manual', text:'Rolling on flat ground, hold {grind}. Balance with {pitch} for one second, then let go.', need:{manual:1}, at:[PAD6.x,1.9,PAD6.z]},
     {title:'Homemade ramp', text:'Head into the circle. Launch off the plywood ramp and land it.', need:{launch:K_CIRC}, at:[K_CIRC.x,2.4,K_CIRC.z]},
     {title:'Wooden box', text:'Ride at the box, ollie, and hold {grind} to grind its edge.', need:{grind:['cbox']}, at:[CBOX.x,2,CBOX.z]},
     {title:'Flat rail', text:'Same again on the rail. Turn sideways in the air for a boardslide.', need:{grind:['crail']}, at:[8.6,1.9,-93.7]},

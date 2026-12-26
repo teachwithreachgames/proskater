@@ -361,7 +361,7 @@ function build(g){
 }
 
 registerLevel({
-  id:'warehouse', name:'Warehouse', tag:'Level 1', eyebrow:'Level 1 · Bay 07',
+  id:'warehouse', name:'Warehouse', tag:'Level 4', eyebrow:'Level 4 · Bay 07',
   lede:'An after-hours warehouse. Launch onto the shipping container, grind the gas pipe, hit the loading dock and boost out of the plywood quarters. Two minutes on the clock.',
   H:heightAt, rails:RAILS,
   letters:[

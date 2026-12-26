@@ -6,7 +6,7 @@
 <title>Pro Skater</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Bungee&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=2026-12-26b">
+<link rel="stylesheet" href="css/style.css?v=2026-12-26c">
 </head>
 <body>
 
@@ -21,14 +21,15 @@
   <div id="vcr" hidden aria-hidden="true"><i></i><i></i><i></i><i></i><b>REC</b><span>TAPE FOUND</span></div>
   <div id="job" hidden><span id="jobN"></span><div class="job-r"><div><b id="jobD"></b><span>delivered</span></div><div><b id="jobP"></b><span>papers left</span></div><div><b id="jobT"></b><span>tips</span></div></div><p id="jobH"></p></div>
   <div id="quest" hidden><div class="q-top"><b id="questN"></b><span id="questH" role="img"></span></div><p id="questT"></p></div>
+  <div id="tour" hidden><b id="tourN"></b><ol id="tourL"></ol></div>
   <div id="throwHint" class="hint" hidden></div>
   <div id="talkHint" class="hint" hidden></div>
   <div id="combo" class="shadowed" hidden><div id="comboTricks"></div><div id="comboPts"></div></div>
   <div id="balance" hidden><div id="balTrack"><div id="balNeedle"></div></div></div>
   <div id="flash" class="shadowed"></div>
   <div id="toast"></div>
-  <div class="hud-br shadowed only-pad"><kbd data-pad="0">A</kbd> ollie · <kbd data-pad="2">X</kbd> flip · <kbd data-pad="1">B</kbd> grab / manual · <kbd data-pad="3">Y</kbd> <span class="g-grind">grind</span><span class="g-throw">throw</span> · <kbd data-pad="4">Menu</kbd> pause</div>
-  <div class="hud-br shadowed only-keys"><kbd>Space</kbd> ollie · <kbd>J</kbd> flip · <kbd>K</kbd> grab / manual · <kbd>L</kbd> <span class="g-grind">grind</span><span class="g-throw">throw</span> · <kbd>Esc</kbd> pause</div>
+  <div class="hud-br shadowed only-pad"><kbd data-pad="0">A</kbd> ollie · <kbd data-pad="2">X</kbd> flip · <kbd data-pad="1">B</kbd> grab · <kbd data-pad="3">Y</kbd> <span class="g-grind">grind / manual</span><span class="g-throw">throw</span> · <kbd data-pad="4">Menu</kbd> pause</div>
+  <div class="hud-br shadowed only-keys"><kbd>Space</kbd> ollie · <kbd>J</kbd> flip · <kbd>K</kbd> grab · <kbd>L</kbd> <span class="g-grind">grind / manual</span><span class="g-throw">throw</span> · <kbd>Esc</kbd> pause</div>
 </div>
 
 <div id="touch" hidden>
@@ -57,6 +58,7 @@
       <button class="cta" id="homeCareer" type="button" data-first>Career</button>
       <p class="fine" id="homeNote" hidden></p>
       <button class="cta alt" id="homeFree" type="button">Free skate</button>
+      <button class="cta alt" id="homeShop" type="button">Skate shop</button>
     </div>
     <div class="sk-row"><span id="skName">Your skater</span><button class="chip" id="editSkater" type="button">Edit skater</button></div>
     <p class="fine only-keys">Got a controller? Plug it in or pair it, then press any button.</p>
@@ -104,17 +106,19 @@
       <dt>Left stick / D-pad</dt><dd>Push, brake, turn. Spin in the air.</dd>
       <dt><span data-pad="0">A</span></dt><dd>Hold to crouch, release to ollie. Longer hold, higher pop.</dd>
       <dt><span data-pad="2">X</span> + direction</dt><dd>Flip tricks in the air.</dd>
-      <dt><span data-pad="1">B</span> + direction</dt><dd>Hold a grab in the air. On the ground, hold to manual.</dd>
+      <dt><span data-pad="1">B</span> + direction</dt><dd>Hold a grab in the air.</dd>
       <dt><span data-pad="3">Y</span> near a rail</dt><dd>Grind. Lean the stick left or right to balance.</dd>
+      <dt><span data-pad="3">Y</span> on the ground</dt><dd>Hold to manual. Lean up or down to balance.</dd>
     </dl>
     <dl class="controls only-keys">
       <dt>Arrows / WASD</dt><dd>Push, brake, turn. Spin in the air.</dd>
       <dt>Space</dt><dd>Hold to crouch, release to ollie. Longer hold, higher pop.</dd>
       <dt>J + direction</dt><dd>Flip tricks in the air. Land before the board stops spinning or you bail.</dd>
-      <dt>K + direction</dt><dd>Hold a grab in the air. On the ground, hold K to manual.</dd>
+      <dt>K + direction</dt><dd>Hold a grab in the air.</dd>
       <dt>L near a rail</dt><dd>Grind. Tap ← / → to keep the needle centred.</dd>
+      <dt>L on the ground</dt><dd>Hold to manual. Tap ↑ / ↓ to balance.</dd>
     </dl>
-    <p class="fine">Tip: land a grab while still holding the grab button to roll straight into a manual and keep the combo alive.</p>
+    <p class="fine">Tip: press and hold the grind button in the air, away from a rail, to land in a manual and keep your combo going.</p>
   </div>
 </section>
 
@@ -140,6 +144,7 @@
       <button class="cta" id="resume">Resume</button>
       <button class="cta alt" id="restart">Restart</button>
       <button class="cta alt" id="lessonBtn" hidden>Skip lessons</button>
+      <button class="cta alt" id="pauseShop">Skate shop</button>
       <button class="cta alt" id="toMenu">Main menu</button>
     </div>
   </div>
@@ -168,24 +173,25 @@
 <div id="loadErr" hidden>The 3D engine didn't load. Check that the lib folder is next to index.html, then reload the page.</div>
 
 <!-- Load order matters: engine → shared helpers → levels → character → skater → menus/input → game loop. -->
-<script src="lib/three.min.js?v=2026-12-26b"></script>
-<script src="lib/GLTFLoader.js?v=2026-12-26b"></script>
-<script src="js/core.js?v=2026-12-26b"></script>
-<script src="js/levels/street-kit.js?v=2026-12-26b"></script>
-<script src="js/levels/culdesac.js?v=2026-12-26b"></script>
-<script src="js/levels/dusk-yard.js?v=2026-12-26b"></script>
-<script src="js/levels/warehouse.js?v=2026-12-26b"></script>
-<script src="js/levels/delaney.js?v=2026-12-26b"></script>
-<script src="js/levels/route.js?v=2026-12-26b"></script>
-<script src="js/levels/shop.js?v=2026-12-26b"></script>
-<script src="js/character.js?v=2026-12-26b"></script>
-<script src="js/board.js?v=2026-12-26b"></script>
-<script src="js/skater.js?v=2026-12-26b"></script>
-<script src="js/creator.js?v=2026-12-26b"></script>
-<script src="js/gamepad.js?v=2026-12-26b"></script>
-<script src="js/game.js?v=2026-12-26b"></script>
-<script src="js/career.js?v=2026-12-26b"></script>
-<script src="js/sidequest.js?v=2026-12-26b"></script>
-<script src="js/shop.js?v=2026-12-26b"></script>
+<script src="lib/three.min.js?v=2026-12-26c"></script>
+<script src="lib/GLTFLoader.js?v=2026-12-26c"></script>
+<script src="js/core.js?v=2026-12-26c"></script>
+<script src="js/levels/street-kit.js?v=2026-12-26c"></script>
+<script src="js/levels/culdesac.js?v=2026-12-26c"></script>
+<script src="js/levels/delaney.js?v=2026-12-26c"></script>
+<script src="js/levels/warehouse.js?v=2026-12-26c"></script>
+<script src="js/levels/dusk-yard.js?v=2026-12-26c"></script>
+<script src="js/levels/route.js?v=2026-12-26c"></script>
+<script src="js/levels/shop.js?v=2026-12-26c"></script>
+<script src="js/character.js?v=2026-12-26c"></script>
+<script src="js/board.js?v=2026-12-26c"></script>
+<script src="js/skater.js?v=2026-12-26c"></script>
+<script src="js/creator.js?v=2026-12-26c"></script>
+<script src="js/gamepad.js?v=2026-12-26c"></script>
+<script src="js/game.js?v=2026-12-26c"></script>
+<script src="js/career.js?v=2026-12-26c"></script>
+<script src="js/sidequest.js?v=2026-12-26c"></script>
+<script src="js/shop.js?v=2026-12-26c"></script>
+<script src="js/contest.js?v=2026-12-26c"></script>
 </body>
 </html>
