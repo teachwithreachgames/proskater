@@ -1,13 +1,17 @@
 /* =========================================================================
-   career.js — career mode, chapter 1: do the paper route, pay your bill,
+   career.js — career mode. Chapter 1: do the paper route, pay your bill,
    decide what to spend, and save for a new board and a contest entry.
+   Chapter 2: Delaney, the Skate Jam (contest.js), then the Warehouse.
    Every number a teacher might want to change is in MONEY.
    ========================================================================= */
 'use strict';
 const CAREER={};
 (function(){
 const MONEY={
-  base:30, tip:1, challenge:4, phone:10, entry:15,
+  base:30, tip:1, phone:10, entry:15,
+  challenge:{culdesac:4, delaney:5, warehouse:6},         // what each skate challenge pays, once, in each level
+  unlock:8,                                               // challenges needed, Cul-de-sac and Delaney added together, to enter the tournament
+  prize:[60,40,25],                                       // 1st, 2nd, 3rd
   parts:{deck:25, trucks:12, wheels:8},                   // skate shop prices; a whole new board is all three
   dog:{base:3, heart:1},                                  // Mr. Tornado: flat pay, plus a tip per heart (3 hearts)
   fun:[
@@ -18,7 +22,9 @@ const MONEY={
 };
 MONEY.board=MONEY.parts.deck+MONEY.parts.trucks+MONEY.parts.wheels;
 const GOAL=MONEY.board+MONEY.entry, KEY='proskater.career', QUICK=3;      // quick shifts open after this many full routes
-const CHAL={hs:'Score 8,000 points',pro:'Score 25,000 points',skate:'Collect S‑K‑A‑T‑E',combo:'Land a 3,000 combo',rail:'Grind the hockey net',tape:'Find the hidden tape'};
+const paid=(id,s=st)=>id==='culdesac'?s.paid:s.lv[id]||{};    // challenges already paid for in a level
+const total=id=>GAME.goalList(LEVELS[id]).length, did=(id,s=st)=>GAME.goalList(LEVELS[id]).filter(g=>paid(id,s)[g.id]).length;
+const both=()=>did('culdesac')+did('delaney');
 const income=w=>w.base+w.tips+w.chal+(w.dog||0);          // everything earned in a week
 const $$=n=>'$'+n, plural=(n,w)=>n+' '+w+(n===1?'':'s');
 let st=null, playing=null, choice=null, at='';           // at: which screen is up, so Back knows where to go
@@ -26,11 +32,12 @@ CAREER.MONEY=MONEY; Object.defineProperty(CAREER,'state',{get:()=>st}); Object.d
 
 /* ---------------- saving ---------------- */
 const fresh=()=>({v:1,stage:'intro',week:1,saved:0,log:[],paid:{},routes:0,cur:newWeek(),bought:{},
-  owned:{deck:[],trucks:[],wheels:[]}, board:null, gear:0, shop:false, end:null});   // parts you own, what's on your board, spent on extras, shop open?, chapter 1 totals
+  owned:{deck:[],trucks:[],wheels:[]}, board:null, gear:0, end:null,                       // parts you own, what's on your board, spent on extras, chapter 1 totals
+  lv:{delaney:{},warehouse:{}}, tour:{tries:0,week:0,place:0,best:0,spent:0,won:0}, ch2:false});
 function newWeek(){ return {route:false,base:0,tips:0,chal:0,dog:0,walked:false}; }
 function save(){ try{ localStorage.setItem(KEY,JSON.stringify(st)); }catch(e){} }
-function load(){ try{ const s=JSON.parse(localStorage.getItem(KEY)); if(s&&s.v===1&&Array.isArray(s.log)&&s.cur){ const o=Object.assign(fresh(),s); if(o.stage==='done'&&!o.end) o.end={weeks:o.log.length,saved:o.saved,gear:0}; return o; } }catch(e){} return null; }
-CAREER.summary=()=>{ const s=load(); if(!s) return ''; return s.end?'Chapter 1 finished · '+$$(s.saved)+' saved':s.stage==='intro'||s.stage==='lessons'||s.stage==='offer'?'Chapter 1 started':'Week '+s.week+' · '+$$(s.saved)+' of '+$$(need(s))+' saved'; };
+function load(){ try{ const s=JSON.parse(localStorage.getItem(KEY)); if(s&&s.v===1&&Array.isArray(s.log)&&s.cur){ const o=Object.assign(fresh(),s); o.lv=Object.assign(fresh().lv,s.lv); o.tour=Object.assign(fresh().tour,s.tour); if(o.stage==='done'&&!o.end) o.end={weeks:o.log.length,saved:o.saved,gear:0}; return o; } }catch(e){} return null; }
+CAREER.summary=()=>{ const s=load(); if(!s) return ''; return s.end?(s.tour.place?'Level 4 unlocked':'Level 2: Delaney')+' · Week '+s.week+' · '+$$(s.saved):s.stage==='intro'||s.stage==='lessons'||s.stage==='offer'?'Chapter 1 started':'Week '+s.week+' · '+$$(s.saved)+' of '+$$(need(s))+' saved'; };
 // what is still left to pay for in chapter 1
 function need(s){ return (s.bought.board?0:MONEY.board)+(s.bought.entry?0:MONEY.entry); }
 
@@ -70,17 +77,53 @@ function offer(){
 
 /* ---------------- the week ---------------- */
 function hub(){
-  const c=st.cur, left=Object.keys(CHAL).filter(k=>!st.paid[k]), todo=el('ul','todo');
+  const c=st.cur, todo=el('ul','todo');
   const li=(done,t,s)=>{ const l=el('li',done?'done':''); l.append(el('span','box'),el('span',null,t),el('b',null,s)); todo.append(l); };
   li(c.route,c.route?'Paper route done':'Do your paper route',c.route?'+'+$$(c.base+c.tips):$$(MONEY.base)+' + tips');
-  li(!left.length,left.length?'Skate challenges: '+plural(left.length,'one').replace(/ones?$/,'')+'left':'All skate challenges done',c.chal?'+'+$$(c.chal)+' this week':left.length?$$(MONEY.challenge)+' each, paid once':'');
+  for(const id of st.end?['culdesac','delaney',...(st.tour.place?['warehouse']:[])]:['culdesac']){ const n=did(id), m=total(id); li(n===m,LEVELS[id].name+' challenges: '+n+' of '+m,n===m?'All done':$$(MONEY.challenge[id])+' each'); }
+  if(st.end) li(st.tour.place>0,'Delaney Skate Jam',st.tour.place?'Best: '+ORD[st.tour.place]:both()<MONEY.unlock?both()+' of '+MONEY.unlock+' challenges':jamReady()?'You can enter!':'Next week');
+  if(c.chal) li(true,'Challenge money this week','+'+$$(c.chal));
   if(st.met) li(!!c.walked,c.walked?'Dog walked':'Walk Mr. Tornado’s dog',c.walked?'+'+$$(c.dog):$$(MONEY.dog.base)+' + tip');
   li(false,'Plan your money',c.route?'Ready':'After your route');
   const b=[]; if(c.route) b.push(['Plan your money',plan]); else b.push(['Start paper route',routeInfo]);
   if(!c.route&&st.routes>=QUICK) b.push(['Quick shift ('+$$(MONEY.base)+', no tips)',quick,true]);
-  if(shopOpen()) b.push(['Skate shop',shop,true]);
-  b.push(['Skate the cul-de-sac',skate,true]); if(st.end) b.push(['Chapter 1 review',review,true]); b.push(['Main menu',GAME.toHome,true]);
-  screen((st.end?'After chapter 1':'Chapter 1')+' · Week '+st.week,'Your week',[jar(st.saved),todo],b); at='hub';
+  b.push(st.end?['Go skate',chapter2,true]:['Skate the cul-de-sac',skate,true],['Skate shop',shop,true]); if(st.end) b.push(['Chapter 1 review',review,true]); b.push(['Main menu',GAME.toHome,true]);
+  screen((st.end?'Chapter 2':'Chapter 1')+' · Week '+st.week,'Your week',[jar(st.saved),todo],b); at='hub';
+}
+
+/* ---------------- chapter 2: where to skate, and the Skate Jam ---------------- */
+const ORD=['','1st','2nd','3rd','4th','5th','6th','7th','8th'];
+const fee=()=>st.tour.tries?MONEY.entry:0;                 // the first entry was paid in chapter 1
+const jamReady=()=>both()>=MONEY.unlock&&(!st.tour.tries||st.tour.week<st.week);
+function chapter2(){
+  if(st.ch2){ places(); return; } st.ch2=true; st.stage='week'; save();
+  screen('Chapter 2 · Level 2','Delaney',['This is the skatepark behind Delaney Arena. It has '+total('delaney')+' challenges, and each one pays '+$$(MONEY.challenge.delaney)+'.','The arena’s garage door is shut. Look for a yellow pipe beside it.','Finish '+MONEY.unlock+' challenges in total to enter the Delaney Skate Jam. The ones you did in the cul-de-sac count too. You have '+both()+' so far.'],
+    [['Skate Delaney',()=>skate('delaney')],['Your week',hub,true]]); at='ch2';
+}
+function places(){
+  const g=el('div','levels'), n=both(); const card=(tag,name,note,f)=>{ const b=el('button','lvl'); b.type='button'; b.disabled=!f; b.append(el('span','lvl-tag',tag),el('span','lvl-name',name),el('span','lvl-best',note)); if(f) b.onclick=f; g.append(b); };
+  card('Level 1','Cul-de-sac',did('culdesac')+' of '+total('culdesac')+' challenges',()=>skate('culdesac'));
+  card('Level 2','Delaney',did('delaney')+' of '+total('delaney')+' challenges',()=>skate('delaney'));
+  card('Level 3','Skate Jam',n<MONEY.unlock?'Locked: '+n+' of '+MONEY.unlock+' challenges':!jamReady()?'Come back next week':st.tour.place?'Best: '+ORD[st.tour.place]+'. Enter again':'Enter the tournament',n<MONEY.unlock?null:jam);
+  card('Level 4','Warehouse',st.tour.place?did('warehouse')+' of '+total('warehouse')+' challenges':'Locked: finish 1st, 2nd or 3rd',st.tour.place?()=>skate('warehouse'):null);
+  screen('Week '+st.week,'Where to?',[g],[['Your week',hub,true]]); at='places'; const f=g.querySelector('button:not(:disabled)'); if(f) f.focus({preventScroll:true});
+}
+function jam(){
+  const T=st.tour, cost=fee(), R=CONTEST.RULES, how=el('ul','how'); const add=(...x)=>{ const l=el('li'); l.append(...x); how.append(l); };
+  add('You get one run. It lasts 2 minutes.'); add('Falling costs ',el('b',null,GAME.fmt(R.bail)+' points'),' and your combo.'); add('Standing still for '+R.idleAfter+' seconds costs '+GAME.fmt(R.idle)+' points.'); add('Doing the same trick again in a combo is worth less, so mix it up.');
+  const pay=slip([['1st place',$$(MONEY.prize[0])],['2nd place',$$(MONEY.prize[1])],['3rd place',$$(MONEY.prize[2])],['Entry fee',cost?$$(cost):'Already paid'],['Money you have',$$(st.saved),'tot']]);
+  const wait=!jamReady(), poor=st.saved<cost, b=[];
+  if(!wait&&!poor) b.push([cost?'Pay '+$$(cost)+' and skate':'Start my run',()=>{ T.tries++; T.week=st.week; T.spent+=cost; st.saved-=cost; save(); CONTEST.start(T.tries,results); playing='contest'; }]);
+  b.push(['Back',places,b.length>0]);
+  screen('Level 3','Delaney Skate Jam',[...(wait?['You already skated this week. Work another week, then try again.']:poor?['You need '+$$(cost-st.saved)+' more for the entry fee. Work another week to earn it.']:['Finish 1st, 2nd or 3rd to win money'+(T.place?'.':' and unlock Level 4.')]),how,pay],b); at='jam';
+}
+function results(r){
+  const T=st.tour, win=MONEY.prize[r.place-1]||0, first=win&&!T.place; st.saved+=win; T.won+=win; T.best=Math.max(T.best,r.score); if(win) T.place=T.place?Math.min(T.place,r.place):r.place; save();
+  const ol=el('ol','board'); r.board.forEach((x,i)=>{ const li=el('li',(x.you?'you':'')+(i<3?' top':'')); li.append(el('span',null,ORD[i+1]),el('span',null,x.n),el('b',null,GAME.fmt(x.s))); ol.append(li); });
+  const spent=T.spent+MONEY.entry, net=T.won-spent, money=slip([['You won today',$$(win)],['All your entry fees',$$(spent)],['All your prizes',$$(T.won)],[net>=0?'You’re ahead by':'You’re behind by',$$(Math.abs(net)),'tot']]);
+  GAME.loadLevel('delaney');
+  screen('Delaney Skate Jam',r.place===1?'You won!':win?ORD[r.place]+' place!':'You finished '+ORD[r.place],[ol,...(r.off?['You lost '+GAME.fmt(r.off)+' points to falls and standing still.']:[]),money,first?'You did it! Level 4, the Warehouse, is open.':win?'Nice work.':'Another try costs '+$$(MONEY.entry)+', and you have to work a week first. Practise in Delaney any time for free.'],
+    [...(first?[['Go to the Warehouse',()=>skate('warehouse')]]:[]),['Your week',hub,!!first],['Skate shop',shop,true]]); if(win) GAME.blip('chime'); PAD.lockMenus(900);
 }
 function routeInfo(){
   if(st.routes||st.seen){ route(); return; }
@@ -109,7 +152,7 @@ function plan(){
 }
 function lock(){
   if(choice===null||!st.cur.route) return; const c=st.cur, inc=income(c), keep=inc-MONEY.phone-choice; if(st.saved+keep<0) return;
-  st.log.push({week:st.week,base:c.base,tips:c.tips,chal:c.chal,dog:c.dog||0,phone:MONEY.phone,fun:choice,saved:keep}); st.saved+=keep; st.week++; st.cur=newWeek(); st.stage=!st.end&&st.saved>=need(st)?'goal':'week'; if(st.stage==='goal') st.shop=true; choice=null; save();
+  st.log.push({week:st.week,base:c.base,tips:c.tips,chal:c.chal,dog:c.dog||0,phone:MONEY.phone,fun:choice,saved:keep}); st.saved+=keep; st.week++; st.cur=newWeek(); st.stage=!st.end&&st.saved>=need(st)?'goal':'week'; choice=null; save();
   let msg; if(st.stage==='goal') msg='You did it. You have enough!'; else if(st.end) msg=keep>0?'Keep saving, or spend some at the skate shop. It’s your call.':'You didn’t save anything this week.'; else if(keep<=0) msg='You didn’t save anything this week. At this pace, you’ll never reach your goal. What could you change?'; else { const n=Math.ceil((need(st)-st.saved)/keep); msg='Keep this up and you’ll reach your goal in '+plural(n,'more week').replace('more weeks','more weeks')+'.'; }
   screen('End of week '+(st.week-1),keep>0?'You saved '+$$(keep):keep<0?'You used '+$$(-keep)+' of your savings':'Nothing saved',[jar(st.saved),msg],[[st.stage==='goal'?'Next':'Start week '+st.week,go]]);
 }
@@ -126,10 +169,15 @@ function goal(){
 function finish(){ if(st.bought.board&&st.bought.entry&&!st.end){ st.end={weeks:st.log.length,saved:st.saved,gear:st.gear}; st.stage='done'; } }
 
 /* ---------------- the skate shop (screen: shop.js) ----------------
-   Opens once you reach the chapter 1 goal, and stays open. You keep every part you buy. */
+   Always open. You keep every part you buy. */
 const KINDS=['deck','trucks','wheels'];
-const shopOpen=()=>st.shop||st.stage==='goal'||st.bought.board||!!st.end;
-function shop(){ if(shopOpen()) SHOP.enter(()=>{ GAME.loadLevel('culdesac'); go(); }); }
+function shop(){ SHOP.enter(()=>{ GAME.loadLevel('culdesac'); go(); }); }
+// from the main menu or the pause menu: "back" returns there, or carries on with the challenges you were skating
+CAREER.visit=function(back){
+  const was=playing==='skate'?LEVEL.id:null; if(!was) st=load()||fresh(); const stage=st.stage;
+  SHOP.enter(()=>{ if(!was) back(); else if(st.stage!==stage){ GAME.loadLevel('culdesac'); go(); } else skate(was); });
+};
+CAREER.started=()=>st.stage!=='intro';
 CAREER.board=()=>{ const s=st||load(); return s&&s.board||BOARD.BORROWED; };
 CAREER.hasBoard=()=>!!st.board;
 CAREER.owns=(k,v)=>st.owned[k].includes(v);
@@ -142,6 +190,7 @@ CAREER.buy=function(sel){
   const b=CAREER.bill(sel); if(b.left<0) return false;
   for(const i of b.items) st.owned[i.k].push(sel[i.k]);
   st.saved=b.left; if(!b.first) st.gear+=b.total; st.bought.board=true; st.board={deck:sel.deck,trucks:sel.trucks,wheels:sel.wheels};
+  if(st.stage==='week'&&!st.end&&st.saved>=need(st)) st.stage='goal';
   finish(); save(); SK.setBoard(st.board); return true;
 };
 
@@ -151,15 +200,17 @@ function review(){
   const end=st.end, L=st.log.slice(0,end.weeks), sum=k=>L.reduce((a,w)=>a+(w[k]||0),0), earned=sum('base')+sum('tips')+sum('chal')+sum('dog'), fun=sum('fun'), phone=sum('phone'), n=L.length;
   const bars=el('div','bars'); for(const [t,v,c] of [['Your goal',GOAL,'a'],['Phone',phone,'b'],['Snacks and fun',fun,'c'],['Extra board parts',end.gear,'e'],['Left over',end.saved,'d']]){ if(!v) continue; const r=el('div','bar'); r.append(el('span',null,t)); const o=el('div','bar-o'), i=el('i',c); i.style.width=v/earned*100+'%'; o.append(i); r.append(o,el('b',null,$$(v))); bars.append(r); }
   const cheap=CAREER.whatIf(L,MONEY.fun[0].cost), gear=end.gear, tip=gear&&cheap<n&&fun<=n*MONEY.fun[0].cost?'You kept your spending on fun low. The '+$$(gear)+' you spent on extra board parts is why it took longer. Was it worth it? That’s up to you.':cheap<n?(gear?'You spent '+$$(gear)+' on extra board parts. If you had skipped those and picked the ':'If you had picked the ')+$$(MONEY.fun[0].cost)+' choice every week, it would have taken '+plural(cheap,'week')+' instead of '+n+'. Was it worth it? That’s up to you.':'You kept your spending low, so you couldn’t have done it much faster.';
-  screen('Chapter 1 complete','Where your money went',['It took you '+plural(n,'week')+' and you earned '+$$(earned)+'.',bars,tip,...(st.board?[]:['Your new board is waiting at the skate shop. Go pick your deck!']),'Next stop: the contest at Delaney. Chapter 2 is coming soon.'],
-    [['Skate shop',shop],['Earn more money',()=>{ st.stage='week'; save(); hub(); },true],['Skate the cul-de-sac',skate,true],['Main menu',GAME.toHome,true],['Start career over',restart,true]]);
+  screen('Chapter 1 complete','Where your money went',['It took you '+plural(n,'week')+' and you earned '+$$(earned)+'.',bars,tip,...(st.board?[]:['Your new board is waiting at the skate shop. Go pick your deck!']),'Next stop: Delaney!'],
+    [st.ch2?['Your week',()=>{ st.stage='week'; save(); hub(); }]:['Go to Delaney',chapter2],['Skate shop',shop,true],['Main menu',GAME.toHome,true],['Start career over',restart,true]]);
 }
 function restart(){ screen('Career','Start over?','This erases your career money, your board parts and your progress. Your skater stays the same.',[['Keep my progress',go],['Erase and start over',()=>{ st=fresh(); save(); SK.setBoard(BOARD.BORROWED); intro(); },true]]); }
 
 /* ---------------- playing: challenges and the route ---------------- */
-function skate(){
-  GAME.loadLevel('culdesac'); GAME.startGame('free'); playing='skate';
-  for(const k in st.paid) GAME.goalsDone[k]=true; GAME.renderGoals();
+function skate(where){
+  const id=typeof where==='string'?where:'culdesac', got=paid(id);
+  GAME.loadLevel(id); GAME.startGame('free'); playing='skate';
+  for(const k in GAME.goalsDone) delete GAME.goalsDone[k]; for(const k in got) GAME.goalsDone[k]=true;
+  if(LEVEL.door) LEVEL.door.set(!!got.door,true); GAME.renderGoals();
 }
 function hud(){
   const J=LEVEL.job; $('jobN').textContent='Week '+st.week+' · Paper route'; $('jobD').textContent=J.delivered+' of '+J.customers.length; $('jobP').textContent=J.papers; $('jobT').textContent=$$(J.delivered*MONEY.tip);
@@ -177,16 +228,20 @@ HOOK.tick=dt=>{ if(playing!=='route') return; LEVEL.job.tick(dt,GAME.S); if(play
 HOOK.frame=()=>{ const on=playing==='route'&&GAME.playing()&&LEVEL.job.papers>0&&GAME.S.state!=='bail'&&LEVEL.job.near(GAME.S), h=$('throwHint'); if(h.hidden===on){ h.hidden=!on; if(on){ h.innerHTML=''; h.append(el('kbd',null,GAME.key('grind')),' Throw!'); } } };
 HOOK.grind=()=>{ if(playing!=='route') return false; const r=LEVEL.job.throw(GAME.S); if(r==='thrown'){ GAME.blip('flick'); hud(); } else if(r==='none') GAME.toast('No customer close enough'); return true; };
 HOOK.arrow=()=>playing==='route'?LEVEL.job.at:null;
-HOOK.goalNote=id=>playing==='skate'?(st.paid[id]?' · paid':' · '+$$(MONEY.challenge)):'';
-HOOK.goal=id=>{ if(playing!=='skate'||st.stage==='done'||st.paid[id]) return; st.paid[id]=true; st.cur.chal+=MONEY.challenge; save(); setTimeout(()=>GAME.toast('Challenge paid: +'+$$(MONEY.challenge)),900); };
+HOOK.goalNote=id=>playing==='skate'&&MONEY.challenge[LEVEL.id]?(paid(LEVEL.id)[id]?' · paid':' · '+$$(MONEY.challenge[LEVEL.id])):'';
+HOOK.goal=id=>{
+  if(playing!=='skate') return; const lv=LEVEL.id, got=paid(lv), pay=MONEY.challenge[lv]; if(got[id]) return; const before=both();
+  got[id]=true; st.cur.chal+=pay; save(); setTimeout(()=>GAME.toast('Challenge paid: +'+$$(pay)),900);
+  if(st.end&&before<MONEY.unlock&&both()>=MONEY.unlock) setTimeout(()=>GAME.toast('You can enter the Skate Jam now!'),3400);
+};
 HOOK.lessonsDone=()=>{ if(playing==='skate'&&st.stage==='lessons'){ st.stage='offer'; save(); offer(); } };
-HOOK.leave=()=>{ if(!playing) return false; const r=playing; GAME.loadLevel('culdesac'); go(); return !!r; };
-HOOK.back=()=>{ if($('career').hidden) return false; if(st.stage==='week'&&at!=='hub') hub(); else GAME.toHome(); return true; };
+HOOK.leave=()=>{ if(!playing) return false; const r=playing; if(r==='contest'){ GAME.loadLevel('delaney'); screen('Delaney Skate Jam','You left early',['That was your run for this week. Work another week, then you can try again.'],[['Your week',hub]]); return true; } GAME.loadLevel('culdesac'); go(); return !!r; };
+HOOK.back=()=>{ if($('career').hidden) return false; if(at==='jam') places(); else if(st.stage==='week'&&at!=='hub') hub(); else GAME.toHome(); return true; };
 HOOK.start=()=>{ playing=null; document.body.classList.remove('route'); $('job').hidden=true; $('throwHint').hidden=true; $('grindBtn').textContent='Grind'; };
 HOOK.inCareer=()=>playing;
 /* the dog walk (sidequest.js): can it pay right now? */
 CAREER.dog=()=>playing!=='skate'?'fun':st.stage==='week'?(st.cur.walked?'done':'pay'):st.stage==='lessons'||st.stage==='offer'?'later':'fun';
 CAREER.met=()=>{ if(playing==='skate'&&!st.met){ st.met=true; save(); } };
 CAREER.payDog=h=>{ const p=MONEY.dog.base+h*MONEY.dog.heart; st.cur.walked=true; st.cur.dog=p; save(); return p; };
-HOOK.restart=()=>{ if(playing==='route'){ route(); return true; } if(playing==='skate'){ skate(); return true; } return false; };
+HOOK.restart=()=>{ if(playing==='route'){ route(); return true; } if(playing==='skate'){ skate(LEVEL.id); return true; } return false; };
 })();

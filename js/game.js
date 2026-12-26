@@ -31,15 +31,17 @@ const GRABS={
 };
 
 /* ---------------- goals (built from the current level's numbers) ---------------- */
-function goalList(){
-  const g=LEVEL.goals;
+function goalList(L=LEVEL){
+  const g=L.goals;
   return [
+    ...(g.door?[{id:'door', label:g.door}]:[]),
     {id:'hs', label:'Score '+fmt(g.hs)},
-    {id:'pro', label:'Score '+fmt(g.pro)},
+    ...(g.pro?[{id:'pro', label:'Score '+fmt(g.pro)}]:[]),
     {id:'skate', label:'Collect S‑K‑A‑T‑E'},
     {id:'combo', label:'Land a '+fmt(g.combo)+' combo'},
     {id:'rail', label:g.rail.label},
-    ...(LEVEL.tape?[{id:'tape', label:'Find the hidden tape'}]:[]),
+    ...(g.air||[]).map(a=>({id:a.id, label:a.label})),
+    ...(L.tape?[{id:'tape', label:'Find the hidden tape'}]:[]),
   ];
 }
 
@@ -115,14 +117,14 @@ function bank(){
   flash(`${word} +${fmt(tot)}`, tot>=4000?'big':'landed'); blip('bank',Math.min(1,tot/4000));
   const g=LEVEL.goals;
   if(tot>=g.combo) goalDone('combo');
-  if(score>=g.hs) goalDone('hs'); if(score>=g.pro) goalDone('pro');
+  if(score>=g.hs) goalDone('hs'); if(g.pro&&score>=g.pro) goalDone('pro');
   if(lessonNeed('combo')&&combo.tricks.length>=lesson().need.combo) lessonDone();
   combo={tricks:[],counts:{}}; hudComboDirty=true;
 }
 function loseCombo(){ combo={tricks:[],counts:{}}; hudComboDirty=true; }
 function spinTrick(){ const deg=Math.abs(S.spin)*180/Math.PI; if(deg>=150){ const r=Math.round(deg/180)*180; addTrick((S.spin*SK.F>0?'BS ':'FS ')+r, r/180*120); } S.spin=0; }
 function goalDone(id){
-  if(goalsDone[id]) return; goalsDone[id]=true;
+  if(goalsDone[id]||(HOOK.noGoals&&HOOK.noGoals())) return; goalsDone[id]=true;
   const g=goalList().find(g=>g.id===id); toast('Goal complete: '+g.label.replace(/‑/g,'-')); blip('chime'); if(HOOK.goal) HOOK.goal(id); renderGoals();
 }
 
@@ -140,7 +142,8 @@ function vertLaunch(nrm){
   if(d>0){ v.x-=d*hx; v.z-=d*hz; if(v.y>0) v.y=Math.hypot(v.y,d*0.75); }
   v.x-=hx*0.4; v.z-=hz*0.4;
 }
-function enterAir(vert){ S.air={flips:[],grab:false,ollie:false,from:[S.pos.x,S.pos.z]}; S.pushing=false; S.square=false; S.state='air'; S.airT=0; S.spin=0; S.vert=vert; S.manual=false; S.rail=null; if(S.charging&&!held.ollie) S.charging=false; }
+let usedPress=false;     // this press of the grind button already did something else (threw a paper, started a talk)
+function enterAir(vert){ S.airAt=now; S.air={flips:[],grab:false,ollie:false,from:[S.pos.x,S.pos.z]}; S.pushing=false; S.square=false; S.state='air'; S.airT=0; S.spin=0; S.vert=vert; S.manual=false; S.rail=null; if(S.charging&&!held.ollie) S.charging=false; }
 function doOllie(power){
   if(S.state==='ground'){ normalAt(S.pos.x,S.pos.z,n); S.pos.addScaledVector(n,0.03);
     const steep=n.y<0.93&&S.vel.y>0.5&&climbingQuarter(); // popping while climbing a quarter pipe goes up, not out
@@ -154,7 +157,7 @@ function startManual(){ S.manual=true; S.bal=0; S.balV=(Math.random()-0.5)*0.6; 
 function bail(){
   if(S.state==='grind'&&S.rail){ S.vel.copy(S.rail.d).multiplyScalar(S.gu*0.5); }
   S.state='bail'; S.bailT=0; S.manual=false; S.flip=null; S.grab=null; S.rail=null; S.charging=false;
-  S.vel.multiplyScalar(0.6); loseCombo(); flash('Bail','bail'); blip('bail'); shake=0.45; PAD.rumble(1,0.6,280);
+  S.vel.multiplyScalar(0.6); loseCombo(); flash('Bail','bail'); if(HOOK.bail) HOOK.bail(); blip('bail'); shake=0.45; PAD.rumble(1,0.6,280);
 }
 function lockRail(r,t){
   spinTrick(); S.flip=null; S.grab=null;
@@ -189,7 +192,7 @@ function tryGrind(){
 function land(hN){
   const p=S.pos,v=S.vel; p.y=hN; normalAt(p.x,p.z,n);
   const vn=v.dot(n); v.addScaledVector(n,-vn);
-  spinTrick();
+  const spun=Math.abs(S.spin)*180/Math.PI; spinTrick();
   let bad=!!(S.flip&&S.flip.t<S.flip.d.dur-0.07);
   const hs=Math.hypot(v.x,v.z);
   if(!bad&&hs>2.2){ const vy=Math.atan2(v.x,v.z), d=wrap(S.yaw-vy); if(Math.abs(d)<0.95) S.yaw=vy; else if(Math.abs(d)>Math.PI-0.95){ S.yaw=vy+Math.PI; switchStance(); } else bad=true; }
@@ -197,7 +200,8 @@ function land(hN){
   if(bad){ bail(); return; }
   S.state='ground'; S.landT=0.22; S.vert=false; blip('land',clamp(-vn/12,0.25,1)); PAD.rumble(clamp(-vn/14,0.1,0.7),0.2,90);
   lessonLand();
-  if(held.grab) startManual(); else bank();
+  if(S.air&&LEVEL.goals.air){ const a={x:S.air.from[0],z:S.air.from[1],flips:S.air.flips,grab:S.air.grab,spin:spun,time:S.airT}; for(const g of LEVEL.goals.air) if(!goalsDone[g.id]&&g.ok(a)) goalDone(g.id); }
+  if(held.grind&&!usedPress&&S.lPress>=S.airAt) startManual(); else bank();     // press grind in the air and hold it to land in a manual
 }
 
 /* ---------------- physics steps ---------------- */
@@ -263,6 +267,7 @@ function stepGrind(dt){
   const to=S.gt>r.len?r.next:S.gt<0?r.prev:null;
   if(to){ S.gt=S.gt<0?to.len+S.gt:S.gt-r.len; S.yaw+=wrap(Math.atan2(to.d.x,to.d.z)-Math.atan2(r.d.x,r.d.z)); S.rail=r=to; if(LEVEL.goals.rail.ids.includes(r.id)) goalDone('rail'); }
   S.pos.copy(r.A).addScaledVector(r.d,S.gt);
+  if(LEVEL.grindTick&&LEVEL.grindTick(r,S.gt)){ blip('door'); shake=Math.max(shake,0.25); PAD.rumble(0.6,0.3,900); if(!(HOOK.inCareer&&HOOK.inCareer())) try{ localStorage.setItem('proskater.door.'+LEVEL.id,'1'); }catch(e){} goalDone('door'); flash('The door is open!','big'); }
   if(S.gt<0||S.gt>r.len||(Math.abs(S.gu)<1&&Math.abs(r.d.y)<0.05)){ S.vel.copy(r.d).multiplyScalar(S.gu); S.vel.y+=0.6; const sq=S.gpose==='slide'; enterAir(false); S.square=sq; }
 }
 function stepBail(dt){
@@ -493,6 +498,7 @@ function blip(kind,amt=1){
     case 'land': tone(110,0.18,'sine',0.35*amt,45); noise(0.1,400,0.25*amt,'lowpass'); break;
     case 'clank': tone(1400,0.12,'square',0.05,900); noise(0.08,2500,0.2); break;
     case 'bail': noise(0.4,300,0.5,'lowpass'); tone(160,0.3,'sawtooth',0.08,60); break;
+    case 'door': for(let i=0;i<3;i++) setTimeout(()=>tone(310,0.2,'square',0.07,300),i*300); setTimeout(()=>noise(1.5,260,0.4,'lowpass'),500); break;
     case 'chime': tone(880,0.18,'sine',0.18); setTimeout(()=>tone(1320,0.3,'sine',0.16),90); break;
     case 'bank': tone(523,0.12,'triangle',0.12*amt+0.04); setTimeout(()=>tone(784,0.2,'triangle',0.12*amt+0.04),70); break;
   }
@@ -566,6 +572,8 @@ function resetSkater(){
 function startGame(m){
   if(HOOK.start) HOOK.start(); $('home').hidden=true; $('career').hidden=true; initAudio(); mode=m; paused=false; score=0; bestCombo=0; timeLeft=120; timeUp=false; lastScore=-1; lastTime=-1;
   for(const k in goalsDone) delete goalsDone[k];
+  if(LEVEL.expo) LEVEL.expo(false);
+  if(LEVEL.door){ let o=false; try{ o=localStorage.getItem('proskater.door.'+LEVEL.id)==='1'; }catch(e){} LEVEL.door.set(o,true); if(o) goalsDone.door=true; }   // stays shut until somebody opens it
   for(const L of letterObjs){ L.got=false; L.g.visible=true; }
   if(cur.tape) cur.tape.g.visible=true; $('vcr').hidden=true;
   resetSkater(); snapCamera(); renderGoals(); lessonStart(m);
@@ -575,11 +583,12 @@ function startGame(m){
   $('touch').hidden=!isTouch; canvas.focus();
 }
 function endRun(){
+  if(HOOK.over&&HOOK.over(score)){ timeUp=false; return; }
   mode='over'; timeUp=false;
   if(score>best){ best=score; saveBest(LEVEL,best); }
   const g=LEVEL.goals;
   $('overEyebrow').textContent='Session over · '+LEVEL.name;
-  $('overTitle').textContent=score>=g.pro?'Pro run':score>=g.hs?'Solid session':"Time's up";
+  $('overTitle').textContent=g.pro&&score>=g.pro?'Pro run':score>=g.hs?'Solid session':"Time's up";
   $('overScore').textContent=fmt(score); $('overCombo').textContent=fmt(bestCombo); $('overBest').textContent=fmt(best);
   const ul=$('overGoals'); ul.innerHTML=''; for(const gl of goalList()){ const li=document.createElement('li'); li.textContent=gl.label; if(goalsDone[gl.id]) li.className='done'; ul.appendChild(li); }
   $('hud').hidden=true; $('touch').hidden=true; $('over').hidden=false; resetSkater(); $('again').focus(); PAD.lockMenus(900);
@@ -600,7 +609,7 @@ $('menuBack').onclick=toHome;
 function togglePause(){
   PAD.lockMenus(150);
   if((mode!=='run'&&mode!=='free')||(HOOK.talking&&HOOK.talking())) return;
-  paused=!paused; $('pause').hidden=!paused; if(paused){ for(const k in held) held[k]=false; const lb=$('lessonBtn'), job=HOOK.inCareer&&HOOK.inCareer(); $('toMenu').textContent=job?(job==='route'?'Quit this shift':'Back to your week'):'Main menu'; $('restart').textContent=job==='route'?'Restart shift':'Restart'; lb.hidden=!(LEVEL.lessons&&mode==='free'&&(LS.on||!job)); lb.textContent=LS.on?'Skip lessons':'Replay lessons'; $('resume').focus(); } else canvas.focus();
+  paused=!paused; $('pause').hidden=!paused; if(paused){ for(const k in held) held[k]=false; const lb=$('lessonBtn'), job=HOOK.inCareer&&HOOK.inCareer(); $('toMenu').textContent=job?(job==='route'?'Quit this shift':job==='contest'?'Leave the tournament':'Back to your week'):'Main menu'; $('restart').textContent=job==='route'?'Restart shift':'Restart'; $('restart').hidden=job==='contest'; $('pauseShop').hidden=job==='route'||job==='contest'; lb.hidden=!(LEVEL.lessons&&mode==='free'&&(LS.on||!job)); lb.textContent=LS.on?'Skip lessons':'Replay lessons'; $('resume').focus(); } else canvas.focus();
 }
 $('startRun').onclick=()=>startGame('run');
 $('startFree').onclick=()=>startGame('free');
@@ -612,20 +621,24 @@ $('restart').onclick=()=>{ if(HOOK.restart&&HOOK.restart()) return; startGame(mo
 $('toMenu').onclick=()=>{ if(!(HOOK.leave&&HOOK.leave())) toMenu(); };
 $('lessonBtn').onclick=()=>{ const skip=LS.on; LS.i=skip?LEVEL.lessons.length:0; lessonSave(); lessonStart(mode); togglePause(); if(skip&&HOOK.lessonsDone) HOOK.lessonsDone(); };
 $('touchPause').onclick=togglePause;
+// the shop is always open: come back to the same place afterwards
+$('pauseShop').onclick=()=>{ const id=LEVEL.id, m=mode; CAREER.visit(()=>{ loadLevel(id); if(m==='free') startGame('free'); else toMenu(); }); };
+$('homeShop').onclick=()=>CAREER.visit(toHome);
 
 /* ---------------- input ---------------- */
 function press(k){
   held[k]=true; if(!playing()) return;
-  if(k==='grind'&&HOOK.grind&&HOOK.grind()) return;
+  if(k==='grind'){ usedPress=!!(HOOK.grind&&HOOK.grind()); if(usedPress) return; }
   if(k==='ollie'&&(S.state==='ground'||S.state==='grind')){ S.charging=true; S.charge=0; }
   if(k==='flip'&&S.state==='air') startFlip();
-  if(k==='grab'){ if(S.state==='air') startGrab(); else if(S.state==='ground'&&!S.manual) startManual(); }
-  if(k==='grind') S.lPress=now;
+  if(k==='grab'&&S.state==='air') startGrab();
+  if(k==='grind'){ S.lPress=now; if(S.state==='ground'&&!S.manual) startManual(); }
 }
 function release(k){
   held[k]=false; if(!playing()) return;
   if(k==='ollie'&&S.charging){ S.charging=false; if(S.state==='ground'||S.state==='grind') doOllie(5.0+1.8*Math.min(S.charge/0.45,1)); }
-  if(k==='grab'){ if(S.grab) S.grab=null; if(S.manual&&S.state==='ground'){ S.manual=false; bank(); } }
+  if(k==='grab') S.grab=null;
+  if(k==='grind'&&S.manual&&S.state==='ground'){ S.manual=false; bank(); }
 }
 const KEYMAP={ArrowUp:'up',KeyW:'up',ArrowDown:'down',KeyS:'down',ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',Space:'ollie',KeyJ:'flip',KeyK:'grab',KeyL:'grind'};
 addEventListener('keydown',e=>{
@@ -686,7 +699,9 @@ Promise.race([fontReady,new Promise(r=>setTimeout(r,1800))]).catch(()=>{}).then(
 });
 
 // What career.js needs from the game.
-window.GAME={S,bail,loadLevel,startGame,toast,flash,blip,toHome,toScreen,goalsDone,renderGoals,playing,key:btnName,creator:openCreator,hasSkater:()=>made,skaterName:()=>skater&&skater.name||'',
+window.GAME={S,get score(){return score;},addScore:n=>{ score=Math.max(0,score+n); },goalList,fmt,mode:()=>mode,
+  noItems:()=>{ for(const L of letterObjs){ L.got=true; L.g.visible=false; } if(cur.tape) cur.tape.g.visible=false; },
+  bail,loadLevel,startGame,toast,flash,blip,toHome,toScreen,goalsDone,renderGoals,playing,key:btnName,creator:openCreator,hasSkater:()=>made,skaterName:()=>skater&&skater.name||'',
   lessonOn:()=>LS.on, hold:v=>{ paused=v; if(v){ for(const k in held) held[k]=false; S.charging=false; S.pushing=false; } else canvas.focus(); PAD.lockMenus(250); },
   lessonsLeft:()=>{ try{ return (+localStorage.getItem(lessonKey())||0)<LEVEL.lessons.length; }catch(e){ return true; } }, skipLessons:()=>{ LS.i=LEVEL.lessons.length; lessonSave(); }};
 window.CAREER_SUMMARY=()=>CAREER.summary();

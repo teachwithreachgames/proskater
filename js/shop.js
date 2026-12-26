@@ -66,7 +66,8 @@ function paint(){
   line('Money you have',$$(B.have)); if(B.total){ line('This order',minus(B.total)); if(B.left>=0) line('Money left',$$(B.left),'tot'); }
   const n=$('shNote'); n.className='sh-note'; let m=note;
   if(!m){
-    if(B.free) m='You already paid for your new board. Pick the parts you want.';
+    if(!CAREER.started()&&B.left<0) m='Look around all you like. You earn money for parts in Career.';
+    else if(B.free) m='You already paid for your new board. Pick the parts you want.';
     else if(B.left<0){ m='You need '+$$(-B.left)+' more. '+(CAREER.hasBoard()?'Pick fewer new parts, or come back after another week of work.':'Come back after another week of work.'); n.classList.add('warn'); }
     else if(B.total&&B.entry&&B.left<B.entry){ m='Careful! The contest costs '+$$(B.entry)+'. If you buy this, you’ll have to work another week to pay for it.'; n.classList.add('warn'); }
     else if(!B.total&&!same()) m='You own all of these parts, so switching is free.';

@@ -1,6 +1,7 @@
 /* =========================================================================
    Delaney — the skatepark behind Delaney Arena in Thunder Bay, with the arena
-   itself opened up: roll through the garage door onto the bare rink floor.
+   itself. The garage door starts closed: grind the yellow pipe beside it into
+   the green button and it rolls up, so you can skate the bare rink floor.
 
    Layout (top view, +x right/east, +z down the page, away from the arena):
      z = -66 … 0    the arena (x ±18); rink boards inside, vert half pipe at the far end
@@ -22,6 +23,7 @@ const HP={z0:-57.6,z1:-43.6,flat:3,q:makeQP(4.2,4.14),deck:2};    // vert half p
 const HC=HP.flat+HP.q.DMAX, HD=HC+HP.deck, HT=HP.q.HTOP;
 const FB={x:3,z0:-38,z1:-26,w:2.4,h:0.7};                         // centre funbox
 const PYR={z:37.6,r:5.6,t:1.8,h:1.2}, HILL={x:-15,z:51.2,rx:4.4,rz:6,h:1.5};
+const TAPE=[7,1.2,-64];                                           // the dark gap behind the rink
 const SUND=new V3(-0.62,0.72,0.42).normalize();
 
 const ss=(a,b,x)=>{ x=clamp((x-a)/(b-a),0,1); return x*x*(3-2*x); };
@@ -30,10 +32,18 @@ const land=x=>-DROP*clamp((x-PX)/8.6,0,1);                        // the ground 
 const ledgeTop=x=>0.55-0.8*clamp((x-24.8)/5.6,0,1);
 function rink(x,z){ const cz=(RZ0+RZ1)/2, hx=RX-RR, hz=(RZ1-RZ0)/2-RR, dx=Math.abs(x)-hx, dz=Math.abs(z-cz)-hz; return Math.hypot(Math.max(dx,0),Math.max(dz,0))+Math.min(Math.max(dx,dz),0)-RR; }
 
+/* ---------------- the garage door and the tournament dressing ----------------
+   door.set(open, now) rolls the door; now=true skips the animation. js/game.js decides when it starts closed.
+   expo(true) puts out the crowd, the judges and the banners for the tournament. */
+const door={open:false,k:0,set(v,snap){ door.open=v; if(snap) door.k=v?1:0; }};
+let show=false, stage=null;
+const CROWD=[[-34,-28,15,64],[-19,19,87.5,93],[13.6,17.6,-61,-44.5],[-13,13,-65.6,-62.6]], JUDGE=[7.6,12.4,0,2.1];   // [x0,x1,z0,z1]
+
 /* ---------------- physics height field ---------------- */
 function indoors(x,z){
   const ax=Math.abs(x);
-  if(z>-0.5) return ax<DOOR?0:30;
+  if(show) for(const c of CROWD) if(inBox(x,z,...c)) return 30;
+  if(z>-0.5) return ax<DOOR&&door.open?0:30;
   if(ax>=AW-0.4||z<=AZ+0.4) return 30;
   const s=rink(x,z);
   if(Math.abs(s)<0.13&&!(z>-7&&ax<GATE)) return BOARD;
@@ -54,6 +64,7 @@ function indoors(x,z){
 function heightAt(x,z){
   if(z<0) return indoors(x,z);
   if(x<=WX0||x>=WX1||z>=WZ1) return 30;
+  if(show){ for(const c of CROWD) if(inBox(x,z,...c)) return 30; if(inBox(x,z,...JUDGE)) return 30; }
   if(Math.abs(Math.abs(x)-3.9)<0.17&&Math.abs(z-0.9)<0.17) return 1;               // door bollards
   if(z<PZ0) return land(x);
   if(z>=PYR.z-PYR.r&&z<=PYR.z+PYR.r&&Math.abs(x)<=PYR.r) return PYR.h*Math.min(1,(PYR.r-Math.max(Math.abs(x),Math.abs(z-PYR.z)))/(PYR.r-PYR.t));
@@ -74,6 +85,7 @@ function rough(x,z){
 
 /* ---------------- rails ---------------- */
 const RAILS=[
+  {id:'doorpipe', a:[-15.4,0.5,1.75], b:[-5.3,0.5,1.75], color:'#f2c21a', r:0.055, reach:1.1},
   {id:'hill1', chain:'hill', a:[-15,0.8,44.2],  b:[-15,2.2,49.4], color:'#4a4d55', r:0.04},
   {id:'hill2', chain:'hill', a:[-15,2.2,49.4],  b:[-15,2.2,54.6], color:'#4a4d55', r:0.04},
   {id:'flat1', chain:'flat', a:[17.2,0.5,39],   b:[17.2,0.45,42.4], color:'#4b3a34', r:0.035},
@@ -315,12 +327,40 @@ function build(g){
   [['NORTHWOOD','#8f1f2b'],['SUPERIOR','#1f4f8f'],['BAY CITY','#1d6a45'],['LAKEHEADS','#6a3f8f']].forEach(([t,c],i)=>{ const b=new THREE.Mesh(new THREE.PlaneGeometry(2.4,3.2),std(makeSignTex([t,'CHAMPIONS','19'+(82+i*4)],256,340,c,'#f6efe0',34,'#f6efe0'),{side:THREE.DoubleSide})); b.position.set(-7.5+i*5,7,AZ+0.45); g.add(b); });
   { const e=new THREE.Mesh(new THREE.PlaneGeometry(1.1,0.4),new THREE.MeshBasicMaterial({map:makeSignTex(['EXIT'],256,94,'#7d1518','#ffe3df',60)})); e.rotation.y=Math.PI; e.position.set(0,DOORH+1.5,-0.52); g.add(e); }
 
+  /* --- the rolling door, the pipe's button box, and a lost-and-found corner behind the rink --- */
+  const slats=canvasTex((()=>{ const [c,x]=cv(64,64); x.fillStyle='#aab1b8'; x.fillRect(0,0,64,64); x.fillStyle='rgba(0,0,0,.35)'; x.fillRect(0,56,64,5); x.fillStyle='rgba(255,255,255,.35)'; x.fillRect(0,2,64,4); return c; })(),[1,DOORH/0.26]);
+  const roller=new THREE.Group(); roller.position.set(0,DOORH,-0.3); g.add(roller);
+  { const p=mesh(new THREE.BoxGeometry(2*DOOR,DOORH,0.08),new THREE.MeshStandardMaterial({map:slats,metalness:0.35,roughness:0.5})); p.position.y=-DOORH/2; roller.add(p); }
+  const lampR=mat('#c8202c',{emissive:col('#ff2a2a'),emissiveIntensity:0.7}), lampG=mat('#1f9d4a',{emissive:col('#25ff6a'),emissiveIntensity:0.7});
+  box(g,-5.6,-4.4,0.7,2.0,0.1,0.34,mat('#e8b830',{roughness:0.5})); { const b=mesh(new THREE.CylinderGeometry(0.26,0.3,0.16,24),lampG); b.rotation.x=Math.PI/2; b.position.set(-5,1.22,0.42); g.add(b);
+    const t=new THREE.Mesh(new THREE.PlaneGeometry(1.0,0.26),std(makeSignTex(['DOOR'],256,66,'#1d1d22','#ffd23f',50))); t.position.set(-5,1.78,0.35); g.add(t); g.add(cyl([-5.3,0.5,1.75],[-5,0.5,1.5],0.055,mat('#f2c21a'))); g.add(cyl([-5,0.5,1.5],[-5,0.9,0.3],0.055,mat('#f2c21a'))); }
+  const lamp=mesh(new THREE.SphereGeometry(0.17,16,10),lampR,false); lamp.position.set(-3.7,DOORH+0.35,0.25); g.add(lamp);
+  { const [x,,z]=TAPE; box(g,x-0.45,x+0.45,0,0.5,z-0.75,z-0.3,mat('#a87d54')); const t=new THREE.Mesh(new THREE.PlaneGeometry(0.86,0.3),std(makeSignTex(['LOST + FOUND'],512,178,'#f1ead8','#1d1d22',58))); t.position.set(x,0.27,z-0.29); g.add(t); box(g,x-0.3,x-0.05,0.5,0.62,z-0.65,z-0.4,mat('#2456a6')); box(g,x+0.05,x+0.32,0.5,0.7,z-0.62,z-0.42,mat('#c8202c')); }
+
+  /* --- tournament: crowd, barriers, judges, banners --- */
+  stage=new THREE.Group(); stage.visible=show; g.add(stage);
+  const people=[]; { const r=rng(77); for(const [x0,x1,z0,z1] of CROWD){ const n=Math.min(70,Math.round((x1-x0)*(z1-z0)/2.6)); for(let i=0;i<n;i++) people.push([x0+0.5+r()*(x1-x0-1),z0+0.4+r()*(z1-z0-0.8),r()*TAU,0.9+r()*0.2]); } for(const x of [8.7,10,11.3]) people.push([x,0.7,0,1]); }
+  const shirt=new THREE.InstancedMesh(new THREE.CylinderGeometry(0.17,0.23,0.7,8),mat('#ffffff'),people.length), legs=new THREE.InstancedMesh(new THREE.CylinderGeometry(0.17,0.14,0.8,8),mat('#ffffff'),people.length), heads=new THREE.InstancedMesh(new THREE.SphereGeometry(0.135,10,8),mat('#ffffff'),people.length);
+  { const r=rng(5), pick=a=>col(a[r()*a.length|0]); people.forEach((p,i)=>{ shirt.setColorAt(i,pick(['#c8322e','#2d62b0','#e0a82c','#2f8a4e','#e6ded0','#8a55d6','#ff7fae','#26262b','#3fd6c4'])); legs.setColorAt(i,pick(['#27354d','#26262b','#6f7278','#ab9068'])); heads.setColorAt(i,pick(['#f3cdb4','#d9a07a','#a86b42','#643a22','#e8b796'])); }); }
+  for(const o of [shirt,legs,heads]){ o.castShadow=true; o.frustumCulled=false; stage.add(o); }
+  const cheer=t=>{ const m=new THREE.Matrix4(), q=new THREE.Quaternion(), P=new V3(), S1=new V3(); people.forEach(([x,z,a,s],i)=>{ const y=(z>=0?land(x):0)+Math.max(0,Math.sin(t*5+a*3))*0.13*(i<people.length-3?1:0); S1.set(s,s,s); for(const [o,h] of [[legs,0.4],[shirt,1.12],[heads,1.62]]) o.setMatrixAt(i,m.compose(P.set(x,y+h*s,z),q,S1)); }); for(const o of [shirt,legs,heads]) o.instanceMatrix.needsUpdate=true; };
+  { const jam=std(makeSignTex(['DELANEY SKATE JAM'],1024,128,'#8a1f3c','#ffd23f',74)), wrapT=makeSignTex(['SKATE JAM','CURB CREW'],256,256,'#1b2a55','#ffffff',40); wrapT.wrapS=THREE.RepeatWrapping;
+    const wall=(x0,z0,x1,z1)=>{ const l=Math.hypot(x1-x0,z1-z0), t=wrapT.clone(); t.needsUpdate=true; t.repeat.set(Math.max(1,Math.round(l/1.4)),1); const y=z0>=0?Math.min(land(x0),land(x1)):0, b=mesh(new THREE.BoxGeometry(l,1,0.08),std(t)); b.position.set((x0+x1)/2,y+0.5,(z0+z1)/2); b.rotation.y=-Math.atan2(z1-z0,x1-x0); stage.add(b); };
+    wall(-28,15,-28,64); wall(-34,15,-28,15); wall(-34,64,-28,64); wall(-19,87.5,19,87.5); wall(-19,87.5,-19,93); wall(19,87.5,19,93); wall(13.6,-61,13.6,-44.5); wall(13.6,-44.5,17.6,-44.5);
+    const b=new THREE.Mesh(new THREE.PlaneGeometry(10,1.25),jam); b.position.set(0,5.75,0.2); stage.add(b);
+    box(stage,JUDGE[0],JUDGE[1],0,0.78,1.35,2.1,mat('#1b2a55')); box(stage,JUDGE[0]-0.05,JUDGE[1]+0.05,0.78,0.83,1.3,2.15,mat('#e9ebec')); const jt=new THREE.Mesh(new THREE.PlaneGeometry(4.4,0.6),std(makeSignTex(['JUDGES'],512,70,'#1b2a55','#ffffff',52))); jt.position.set(10,0.42,2.115); stage.add(jt);
+    // strings of flags across the park
+    const cols=['#c8322e','#ffd23f','#3fd6c4','#ff7fae','#f6efe6'], pos=[],cl=[]; for(const z of [16,34,58]){ const n=56; for(let i=0;i<n;i++){ const f=k=>{ const u=k/n; return [-PX+u*2*PX,6.2-Math.sin(Math.PI*u)*1.5,z]; }, A=f(i+0.1), B=f(i+0.9), c=col(cols[i%5]); pos.push(...A,...B,(A[0]+B[0])/2,(A[1]+B[1])/2-0.55,z); for(let k=0;k<3;k++) cl.push(c.r,c.g,c.b); } for(const s of [-1,1]) stage.add(cyl([s*PX,0,z],[s*PX,6.3,z],0.05,mSteel,8)); }
+    const fg=new THREE.BufferGeometry(); fg.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); fg.setAttribute('color',new THREE.Float32BufferAttribute(cl,3)); fg.computeVertexNormals(); stage.add(mesh(fg,new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:0.9}))); }
+
   /* --- light follows the skater; indoors the sky light drops and the eye adjusts --- */
   let inside=0;
   function update(dt,now,pos){
     const p=pos||new V3(), s=2*34/2048*8;
     sun.target.position.set(Math.round(p.x/s)*s,0,Math.round(p.z/s)*s); sun.position.copy(sun.target.position).addScaledVector(SUND,75);
     inside+=((p.z<-3?1:0)-inside)*(1-Math.exp(-2.2*dt));
+    door.k+=clamp((door.open?1:0)-door.k,-dt/1.6,dt/1.6); roller.scale.y=Math.max(0.03,1-door.k); slats.repeat.y=DOORH/0.26*roller.scale.y; lamp.material=door.open?lampG:lampR;
+    if(show) cheer(now);
     hemi.intensity=0.85-0.3*inside; renderer.toneMappingExposure=0.92+0.08*inside;
   }
   return {sky,update};
@@ -328,7 +368,7 @@ function build(g){
 
 registerLevel({
   id:'delaney', name:'Delaney', tag:'Level 2', eyebrow:'Level 2 · Thunder Bay',
-  lede:'The park behind Delaney Arena, and the garage door is open. Hit the pyramid, send the kicker onto the grass, then roll inside to skate the boards and a vert half pipe on the bare rink.',
+  lede:'The park behind Delaney Arena. Hit the pyramid and send the kicker onto the grass. The garage door is shut, but there’s a yellow pipe beside it that looks fun to grind.',
   H:heightAt, ceilingAt:roofAt, rough, rails:RAILS, innerWalls:true,
   letters:[
     {ch:'S', p:[0,3.5,PYR.z]},         // over the pyramid
@@ -337,7 +377,15 @@ registerLevel({
     {ch:'T', p:[HC-0.5,6,-50.6]},      // above the half pipe
     {ch:'E', p:[-16.9,2.6,-35]},       // top of the bleachers
   ],
-  goals:{hs:30000, pro:75000, combo:10000, rail:{label:'Grind the hill rail', ids:['hill1','hill2']}},
+  door, tape:{p:TAPE}, expo(on){ show=on; if(stage) stage.visible=on; },
+  // called while grinding: true at the moment the door opens
+  grindTick(r,t){ if(door.open||r.id!=='doorpipe'||t<r.len-1.6) return false; door.set(true); return true; },
+  goals:{hs:30000, combo:6000, rail:{label:'Grind the hill rail', ids:['hill1','hill2']}, door:'Grind the yellow pipe to open the door',
+    // tricks that start in a certain place: a = {x,z (where you took off), flips, grab, spin (degrees), time}
+    air:[
+      {id:'kicker',label:'Land a grab off the kicker',ok:a=>a.grab&&a.z>64&&a.z<68&&Math.abs(a.x)<2.9},
+      {id:'pipe',label:'Land a trick out of the half pipe',ok:a=>(a.grab||a.flips.length>0||a.spin>=150)&&a.time>0.35&&a.z>HP.z0-0.3&&a.z<HP.z1+0.3&&Math.abs(a.x)>HP.flat&&Math.abs(a.x)<HD+0.3},
+    ]},
   spawn:[0,6], spawnYaw:0, bounds:{x:44,z:93}, box:{x0:WX0,x1:WX1,z0:AZ,z1:WZ1},
   env:{fog:['#bcd3e6',130,620], background:null, exposure:0.92},
   build,
