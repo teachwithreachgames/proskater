@@ -230,6 +230,25 @@ body.touch #quest{bottom:auto;top:calc(122px + env(safe-area-inset-top,0px));wid
 #vcr span{position:absolute;left:50%;bottom:24px;transform:translateX(-50%);white-space:nowrap}
 @keyframes vcr{0%{opacity:0}6%,84%{opacity:1}100%{opacity:0}}
 
+/* skate shop */
+.bar-o .e{background:#d58bff}
+#shop{touch-action:none} #shop .panel{touch-action:auto;gap:14px}
+#shBody{display:grid;gap:14px}
+.sh-price{float:right;color:var(--score);letter-spacing:.02em;text-transform:none;font-size:1rem}
+.sh-decks{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.sh-deck{border:0;border-radius:3px;background:rgba(255,255,255,.05);box-shadow:inset 0 0 0 2px var(--line);color:var(--text);font-family:var(--hud);font-weight:700;font-size:.98rem;line-height:1.05;padding:10px 4px 8px;cursor:pointer;display:grid;justify-items:center;gap:7px;position:relative}
+.sh-deck:hover{box-shadow:inset 0 0 0 2px rgba(255,255,255,.3)}
+.sh-deck[aria-checked="true"]{background:rgba(255,210,63,.13);box-shadow:inset 0 0 0 3px var(--score)}
+.sh-art{position:relative;width:44px;height:166px}
+.sh-art img{position:absolute;left:50%;top:50%;width:166px;height:44px;object-fit:fill;border-radius:22px;transform:translate(-50%,-50%) rotate(-90deg)}
+.sh-deck.own::after,#shBody .swatch.own::after{content:"✓";font-family:var(--hud);font-weight:700;color:#10231f;background:var(--teal);border-radius:50%;width:18px;height:18px;line-height:18px;font-size:.8rem;text-align:center;position:absolute;right:-4px;top:-4px}
+.sh-deck.own::after{right:5px;top:5px}
+#shBody .swatch{position:relative;width:36px;height:36px} #shBody .cr-row{gap:9px 10px} #shBill{font-size:1.08rem;gap:4px 20px;padding:9px 14px} #shBill .tot{padding-top:5px}
+#shBuyRow{position:sticky;bottom:0;z-index:1;margin:0 -24px;padding:10px 24px 12px;background:#17101f}
+.sh-note{margin:0;font-size:1.12rem;line-height:1.3;font-weight:600;color:var(--teal)} .sh-note.warn{color:var(--score)}
+@media (min-width:901px){#shop{place-items:center start;padding-left:max(4vw,16px);background:linear-gradient(90deg,rgba(18,13,28,.6),rgba(18,13,28,.15) 50%,rgba(18,13,28,0) 65%)}#shop .panel{width:min(500px,44vw);padding:18px 24px 8px;gap:12px}#shBody{gap:12px}.sh-art{height:142px;width:38px}.sh-art img{width:142px;height:38px}#shop h2{font-size:2rem}}
+@media (max-width:900px){#shop{place-items:end center;padding-top:40vh;background:none}#shop .panel{max-height:58vh;overflow-y:auto;padding:14px 18px 0;gap:12px}#shBuyRow{margin:0 -18px;padding:10px 18px 12px}#shop .fine{display:none}.sh-art{height:120px;width:34px}.sh-art img{width:120px;height:32px}}
+
 /* controller */
 body:not(.pad) .only-pad,body.pad .only-keys{display:none}
 body.pad button:focus{outline:4px solid var(--teal);outline-offset:3px}

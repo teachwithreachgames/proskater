@@ -367,6 +367,7 @@ const P={crouch:0.12,lift:0,hip:0.9,lean:0.1,leanX:0,brx:0,bry:0,brz:0,bodyRz:0,
 let resetBoardSpin=false;
 const qA=new THREE.Quaternion(), qB=new THREE.Quaternion(), ZAX=new V3(0,0,1), mtx=new THREE.Matrix4(), xAx=new V3();
 function animateSkater(dt){
+  SK.root.visible=mode!=='shop'; if(mode==='shop'){ SHOP.frame(dt); return; }
   if(mode==='create'){ SK.root.position.copy(S.pos); SK.root.rotation.set(0,S.yaw,0); SK.updateIdle(dt); return; }
   const k=1-Math.exp(-16*dt);
   let crouch=0.12, lift=0, lean=0.12, leanX=0, brx=0, bry=0, brz=0, bodyRz=0, arm='idle', push=0, gd=null, flipLift=0, tilt=0, direct=false;
@@ -398,10 +399,10 @@ function animateSkater(dt){
   S.upVis.lerp(upT,1-Math.exp(-14*dt)).normalize();
   fwdFromYaw(S.yaw,S.upVis,f); xAx.crossVectors(S.upVis,f).normalize(); tA.crossVectors(xAx,S.upVis);
   mtx.makeBasis(xAx,S.upVis,tA); SK.root.quaternion.setFromRotationMatrix(mtx);
-  SK.root.position.copy(S.pos); if(S.state==='grind') SK.root.position.y-=0.05;
+  SK.root.position.copy(S.pos); if(S.state==='grind') SK.root.position.y-=S.gpose==='slide'?0.06:0.022;   // deck or trucks resting on the rail
 
   // board
-  SK.bp.position.set(0,0.083+P.lift+P.boardOff*0.25,P.boardOff*0.9);
+  SK.bp.position.set(0,BOARD.RIDE+P.lift+P.boardOff*0.25,P.boardOff*0.9);
   SK.bp.rotation.set(P.brx+P.boardSpin,P.bry,P.brz+P.boardSpin*0.6);
   // body: posed on the skeleton in skater.js
   SK.body.rotation.set(0,0,P.bodyRz*SK.F); SK.body.position.set(0,-P.bodyRz*0.1,0);
@@ -415,6 +416,9 @@ const crLight=new THREE.PointLight(col('#fff0dc'),0,9,2); scene.add(crLight);
 function snapCamera(){ camYaw=S.yaw; camPos.set(S.pos.x-Math.sin(camYaw)*5.6,S.pos.y+2.3,S.pos.z-Math.cos(camYaw)*5.6); }
 function updateCamera(dt){
   const sky=cur&&cur.sky; crLight.intensity=mode==='create'?(LEVEL.ceiling?1.5:0.3):0;
+  if(mode==='shop'){   // the board fills the space beside the panel (above it on a phone)
+    const w=innerWidth,h=innerHeight,side=w>900; if(side) camera.setViewOffset(w,h,-w*0.2,0,w,h); else camera.setViewOffset(w,h,0,h*0.27,w,h);
+    camera.position.set(0,1.42,side?1.22:w/h<1?1.5:1.9); camera.lookAt(0,1.36,0); return; }
   if(mode==='create'){
     // full body for steps 1 and 3, closer on the head for step 2
     const w=innerWidth,h=innerHeight,side=w>900,k=1-Math.exp(-7*dt); if(side) camera.setViewOffset(w,h,-w*0.2,0,w,h); else camera.setViewOffset(w,h,0,h*0.26,w,h);
@@ -587,7 +591,7 @@ function openCreator(first,then){
 $('editSkater').onclick=()=>openCreator(!made);
 let made=false;          // has the player saved a skater yet?
 // show one full-screen panel (home, menu or career) over the idle level
-function toScreen(id){ if(HOOK.start) HOOK.start(); mode='menu'; paused=false; LS.on=false; for(const k of ['pause','over','hud','touch','menu','home','career']) $(k).hidden=k!==id; resetSkater(); }
+function toScreen(id){ if(HOOK.start) HOOK.start(); mode=id==='shop'?'shop':'menu'; paused=false; LS.on=false; for(const k of ['pause','over','hud','touch','menu','home','career','shop']) $(k).hidden=k!==id; resetSkater(); }
 function toMenu(){ toScreen('menu'); showMenuText(); $('startFree').focus({preventScroll:true}); }
 function toHome(){ if(LEVEL.hidden) loadLevel('culdesac'); toScreen('home'); const s=window.CAREER_SUMMARY?CAREER_SUMMARY():''; $('homeCareer').textContent=s?'Continue career':'Career'; $('homeNote').textContent=s; $('homeNote').hidden=!s; $('skName').textContent=made?(skater.name?'Skating as '+skater.name:'Your skater'):'No skater yet'; $('editSkater').textContent=made?'Edit skater':'Create skater'; $('homeCareer').focus({preventScroll:true}); }
 $('homeCareer').onclick=()=>CAREER.open();
@@ -650,7 +654,7 @@ const visible=id=>!$(id).hidden;
 PAD.init({
   press,release,playing,pause:togglePause,
   inGame:()=>mode==='run'||mode==='free',
-  overlay:()=>{ const id=['creator','talk','pause','over','career','home','menu'].find(visible); return id?$(id):null; },
+  overlay:()=>{ const id=['creator','talk','pause','over','shop','career','home','menu'].find(visible); return id?$(id):null; },
   back:()=>{ if(CREATOR.open) CREATOR.back(); else if(HOOK.talking&&HOOK.talking()) QUEST.close(); else if(visible('pause')) togglePause(); else if(visible('over')) toMenu(); else if(HOOK.back&&HOOK.back()) return; else if(visible('menu')) toHome(); },
   tab:d=>{ if(CREATOR.open) CREATOR.tab(d); },
 });
@@ -671,7 +675,7 @@ function frame(t){
 const fontReady=document.fonts&&document.fonts.load?Promise.all([document.fonts.load('150px Bungee'),document.fonts.load('600 16px "Barlow Condensed"')]):Promise.resolve();
 const pageReady=new Promise(r=>document.readyState==='loading'?addEventListener('DOMContentLoaded',()=>r()):r());   // career.js loads after this file
 Promise.race([fontReady,new Promise(r=>setTimeout(r,1800))]).catch(()=>{}).then(()=>pageReady).then(()=>{
-  SK.build(); buildSparks();
+  SK.build(); SK.setBoard(CAREER.board()); buildSparks();
   let startId=null; try{ startId=localStorage.getItem('proskater.level'); }catch(e){}
   loadLevel(startId&&LEVELS[startId]&&!LEVELS[startId].hidden?startId:'culdesac');
   // A saved skater loads; otherwise a plain one stands in until the player makes their own.
