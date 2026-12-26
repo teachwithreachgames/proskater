@@ -1,6 +1,6 @@
 /* =========================================================================
-   skater.js — the board, and the code that poses the skater on it.
-   The body itself comes from character.js. Every trick is posed here in code:
+   skater.js — the code that poses the skater on the board. The body comes
+   from character.js and the board from board.js. Every trick is posed here in code:
    feet are locked to the deck and hands reach it on grabs (two-bone IK).
 
    Pose space: x = skater's left, y = up, z = the way the chest faces.
@@ -13,32 +13,16 @@ if(typeof THREE==='undefined') return;
 const Q=THREE.Quaternion, X=new V3(1,0,0), Y=new V3(0,1,0), Z=new V3(0,0,1);
 const v=(x,y,z)=>new V3(x,y,z), rot=(ax,a)=>new Q().setFromAxisAngle(ax,a);
 
-function makeDeckGraphic(){
-  const c=document.createElement('canvas'); c.width=64; c.height=512; const x=c.getContext('2d');
-  x.fillStyle='#231735'; x.fillRect(0,0,64,512);
-  const g=x.createLinearGradient(0,150,0,360); g.addColorStop(0,'#ffd23f'); g.addColorStop(1,'#ff5e3a'); x.fillStyle=g; x.beginPath(); x.arc(32,256,26,0,TAU); x.fill();
-  x.fillStyle='#231735'; for(let i=0;i<4;i++) x.fillRect(0,262+i*8,64,3);
-  x.fillStyle='#3fd6c4'; x.fillRect(0,60,64,10); x.fillRect(0,442,64,10);
-  x.fillStyle='#ff4d8d'; x.fillRect(0,76,64,4); x.fillRect(0,432,64,4);
-  const t=canvasTex(c); t.wrapS=t.wrapT=THREE.ClampToEdgeWrapping; return t;
-}
-
 SK.build=function(){
   const root=new THREE.Group(); scene.add(root);
   const bp=new THREE.Group(); bp.rotation.order='YXZ'; root.add(bp);
-  const grip=mat('#1c1a1f',{roughness:1}), graphic=new THREE.MeshStandardMaterial({map:makeDeckGraphic(),roughness:0.6}), ply=mat('#d6b07c');
-  const dm=[ply,ply,grip,graphic,ply,ply];
-  bp.add(mesh(new THREE.BoxGeometry(0.21,0.022,0.6),dm));
-  for(const s of [1,-1]){ const k=mesh(new THREE.BoxGeometry(0.21,0.022,0.15),dm); k.position.set(0,0.024,s*0.367); k.rotation.x=-s*0.35; bp.add(k); }
-  const truckM=mat('#c9ccd4',{metalness:0.85,roughness:0.35}), wheelM=mat('#f1e6c8',{roughness:0.5});
-  for(const s of [1,-1]){
-    const t=mesh(new THREE.BoxGeometry(0.17,0.035,0.05),truckM); t.position.set(0,-0.03,s*0.22); bp.add(t);
-    for(const w of [1,-1]){ const wh=mesh(new THREE.CylinderGeometry(0.03,0.03,0.034,12),wheelM); wh.rotation.z=Math.PI/2; wh.position.set(w*0.088,-0.053,s*0.22); bp.add(wh); }
-  }
+  const board=BOARD.make(); board.set(BOARD.BORROWED); bp.add(board.group);
   const body=new THREE.Group(); root.add(body);
   const facing=new THREE.Group(); body.add(facing);
-  Object.assign(SK,{root,bp,body,facing});
+  Object.assign(SK,{root,bp,body,facing,board});
 };
+/* {deck,trucks,wheels}: see board.js */
+SK.setBoard=o=>SK.board.set(o);
 
 /* Show a look on the board. Resolves once the body is on screen. */
 let want=0;
@@ -59,7 +43,7 @@ SK.setIdle=function(on){ if(SK.idle===on) return; SK.idle=on; st.first=true; sta
 SK.updateIdle=function(dt){
   if(!SK.rig) return;
   SK.body.rotation.set(0,0,0); SK.body.position.set(0,-SK.rig.L.sole,0); SK.facing.rotation.y=0;
-  SK.bp.position.set(0.62,0.083,0.12); SK.bp.rotation.set(0,0.35,0);
+  SK.bp.position.set(0.62,BOARD.RIDE,0.12); SK.bp.rotation.set(0,0.35,0);
   SK.rig.mixer.update(dt);
 };
 
@@ -94,7 +78,7 @@ SK.pose=function(o){
   const ankles=[];
   for(const s of [1,-1]){
     const i=s>0?0:1, side=-F*s>0?'l':'r', foot='foot_'+side;
-    const p=toM(onBoard?v(0,0.012,s*(s>0?0.2:0.235)).applyMatrix4(SK.bp.matrix):v(0,(o.bail?0:0.095)+o.lift+o.flipLift,s*(o.bail?0.12:0.215)));
+    const p=toM(onBoard?v(0,BOARD.TOP,s*(s>0?0.2:0.235)).applyMatrix4(SK.bp.matrix):v(0,(o.bail?0:BOARD.RIDE+BOARD.TOP)+o.lift+o.flipLift,s*(o.bail?0.12:0.215)));
     const q=boardQ.clone().multiply(rot(Y,s>0?-F*0.5:F*0.08));
     if(s>0) q.multiply(rot(Y,-F*0.8*W));                 // front foot points down the board while pushing
     else if(W>0.001){
@@ -152,7 +136,7 @@ SK.pose=function(o){
     const on=o.arm==='grab'&&g&&(g.arm==='both'||(g.arm==='f'&&s===1)||(g.arm==='b'&&s===-1));
     let rel;                                             // hand relative to shoulder
     if(on){
-      const t=toM(v(F*g.pt[0],0.01,g.pt[2]).applyMatrix4(SK.bp.matrix)).sub(sh), d=t.length(); short=Math.max(short,d-0.07-arm*0.97);
+      const t=toM(v(F*g.pt[0],BOARD.TOP,g.pt[2]).applyMatrix4(SK.bp.matrix)).sub(sh), d=t.length(); short=Math.max(short,d-0.07-arm*0.97);
       rel=t.multiplyScalar(Math.max(0.1,d-0.07)/d);
     } else {
       const p=o.arm==='air'?[0.80,-0.10+0.12*s,0.22]:o.arm==='grab'?[0.70,0.42,-0.12]:o.arm==='grind'?[0.88,-0.16-s*o.tilt*0.9,0.12]:o.arm==='bail'?[0.42,0.45,0.72]:o.arm==='manual'?[0.84,-0.2-0.1*s,0.1]:[0.42+0.24*o.crouch,-0.74+0.3*o.crouch,0.24+0.14*o.crouch];

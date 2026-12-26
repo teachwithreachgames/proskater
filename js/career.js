@@ -7,7 +7,8 @@
 const CAREER={};
 (function(){
 const MONEY={
-  base:30, tip:1, challenge:4, phone:10, board:45, entry:15,
+  base:30, tip:1, challenge:4, phone:10, entry:15,
+  parts:{deck:25, trucks:12, wheels:8},                   // skate shop prices; a whole new board is all three
   dog:{base:3, heart:1},                                  // Mr. Tornado: flat pay, plus a tip per heart (3 hearts)
   fun:[
     {cost:5,  name:'Keep it cheap',  text:'Snacks from home and one slushie.'},
@@ -15,6 +16,7 @@ const MONEY={
     {cost:25, name:'Go all out',     text:'A movie, popcorn and candy.'},
   ],
 };
+MONEY.board=MONEY.parts.deck+MONEY.parts.trucks+MONEY.parts.wheels;
 const GOAL=MONEY.board+MONEY.entry, KEY='proskater.career', QUICK=3;      // quick shifts open after this many full routes
 const CHAL={hs:'Score 8,000 points',pro:'Score 25,000 points',skate:'Collect S‑K‑A‑T‑E',combo:'Land a 3,000 combo',rail:'Grind the hockey net',tape:'Find the hidden tape'};
 const income=w=>w.base+w.tips+w.chal+(w.dog||0);          // everything earned in a week
@@ -23,11 +25,14 @@ let st=null, playing=null, choice=null, at='';           // at: which screen is 
 CAREER.MONEY=MONEY; Object.defineProperty(CAREER,'state',{get:()=>st}); Object.defineProperty(CAREER,'playing',{get:()=>playing});
 
 /* ---------------- saving ---------------- */
-const fresh=()=>({v:1,stage:'intro',week:1,saved:0,log:[],paid:{},routes:0,cur:newWeek(),bought:{}});
+const fresh=()=>({v:1,stage:'intro',week:1,saved:0,log:[],paid:{},routes:0,cur:newWeek(),bought:{},
+  owned:{deck:[],trucks:[],wheels:[]}, board:null, gear:0, shop:false, end:null});   // parts you own, what's on your board, spent on extras, shop open?, chapter 1 totals
 function newWeek(){ return {route:false,base:0,tips:0,chal:0,dog:0,walked:false}; }
 function save(){ try{ localStorage.setItem(KEY,JSON.stringify(st)); }catch(e){} }
-function load(){ try{ const s=JSON.parse(localStorage.getItem(KEY)); if(s&&s.v===1&&Array.isArray(s.log)&&s.cur) return Object.assign(fresh(),s); }catch(e){} return null; }
-CAREER.summary=()=>{ const s=load(); if(!s) return ''; return s.stage==='done'?'Chapter 1 finished':s.stage==='intro'||s.stage==='lessons'||s.stage==='offer'?'Chapter 1 started':'Week '+s.week+' · '+$$(s.saved)+' of '+$$(GOAL)+' saved'; };
+function load(){ try{ const s=JSON.parse(localStorage.getItem(KEY)); if(s&&s.v===1&&Array.isArray(s.log)&&s.cur){ const o=Object.assign(fresh(),s); if(o.stage==='done'&&!o.end) o.end={weeks:o.log.length,saved:o.saved,gear:0}; return o; } }catch(e){} return null; }
+CAREER.summary=()=>{ const s=load(); if(!s) return ''; return s.end?'Chapter 1 finished · '+$$(s.saved)+' saved':s.stage==='intro'||s.stage==='lessons'||s.stage==='offer'?'Chapter 1 started':'Week '+s.week+' · '+$$(s.saved)+' of '+$$(need(s))+' saved'; };
+// what is still left to pay for in chapter 1
+function need(s){ return (s.bought.board?0:MONEY.board)+(s.bought.entry?0:MONEY.entry); }
 
 /* ---------------- screen helpers ---------------- */
 function el(tag,cls,text){ const e=document.createElement(tag); if(cls) e.className=cls; if(text!=null) e.textContent=text; return e; }
@@ -38,7 +43,7 @@ function screen(eyebrow,title,body,buttons){
   const r=$('caBtns'); r.innerHTML=''; buttons.forEach(([t,f,alt,off],i)=>{ const q=el('button','cta'+(alt?' alt':''),t); q.type='button'; q.disabled=!!off; if(!i) q.dataset.first=''; q.onclick=f; r.append(q); });
   const f=r.querySelector('button:not(:disabled)'); if(f) f.focus({preventScroll:true}); $('career').scrollTop=0;
 }
-function jar(v){ const w=el('div','jar'), t=el('div','jar-t'); t.append(el('span',null,'Savings'),el('b',null,$$(v)+' of '+$$(GOAL))); const o=el('div','jar-bar'), i=el('i'); i.style.width=clamp(v/GOAL*100,0,100)+'%'; o.append(i); o.setAttribute('role','img'); o.setAttribute('aria-label',$$(v)+' saved out of '+$$(GOAL)); w.append(t,o); return w; }
+function jar(v){ if(st.end) return slip([['Money you have',$$(v)]]); const goal=need(st), w=el('div','jar'), t=el('div','jar-t'); t.append(el('span',null,'Savings'),el('b',null,$$(v)+' of '+$$(goal))); const o=el('div','jar-bar'), i=el('i'); i.style.width=clamp(v/goal*100,0,100)+'%'; o.append(i); o.setAttribute('role','img'); o.setAttribute('aria-label',$$(v)+' saved out of '+$$(goal)); w.append(t,o); return w; }
 function slip(rows){ const d=el('dl','slip'); for(const [k,v,cls] of rows){ const a=el('dt',cls,k), b=el('dd',cls,v); d.append(a,b); } return d; }
 const minus=n=>'−$'+n;
 
@@ -73,8 +78,9 @@ function hub(){
   li(false,'Plan your money',c.route?'Ready':'After your route');
   const b=[]; if(c.route) b.push(['Plan your money',plan]); else b.push(['Start paper route',routeInfo]);
   if(!c.route&&st.routes>=QUICK) b.push(['Quick shift ('+$$(MONEY.base)+', no tips)',quick,true]);
-  b.push(['Skate the cul-de-sac',skate,true],['Main menu',GAME.toHome,true]);
-  screen('Chapter 1 · Week '+st.week,'Your week',[jar(st.saved),todo],b); at='hub';
+  if(shopOpen()) b.push(['Skate shop',shop,true]);
+  b.push(['Skate the cul-de-sac',skate,true]); if(st.end) b.push(['Chapter 1 review',review,true]); b.push(['Main menu',GAME.toHome,true]);
+  screen((st.end?'After chapter 1':'Chapter 1')+' · Week '+st.week,'Your week',[jar(st.saved),todo],b); at='hub';
 }
 function routeInfo(){
   if(st.routes||st.seen){ route(); return; }
@@ -96,35 +102,59 @@ function plan(){
   const h=el('div','lbl','Snacks and fun: pick one'), g=el('div','fun'); g.setAttribute('role','radiogroup'); g.setAttribute('aria-label','Snacks and fun');
   const out=el('div','keep'); out.setAttribute('role','status');
   const paint=()=>{ const n=out; n.innerHTML=''; if(choice===null){ n.append(el('span',null,'Your choice decides how much you save this week.')); return; }
-    const k=inc-MONEY.phone-choice, after=st.saved+k; n.append(el('span',null,k>=0?'You save this week':'You take from your savings'),el('b',k<0?'neg':'',$$(Math.abs(k)))); n.append(el('span',null,'Savings after this week'),el('b',null,$$(after)+' of '+$$(GOAL))); };
+    const k=inc-MONEY.phone-choice, after=st.saved+k; n.append(el('span',null,k>=0?'You save this week':'You take from your savings'),el('b',k<0?'neg':'',$$(Math.abs(k)))); n.append(el('span',null,'Savings after this week'),el('b',null,$$(after)+(st.end?'':' of '+$$(need(st))))); };
   MONEY.fun.forEach(f=>{ const b=el('button','lvl'); b.type='button'; b.setAttribute('role','radio'); b.setAttribute('aria-checked','false'); b.append(el('span','lvl-name',$$(f.cost)),el('span','fun-n',f.name),el('span','lvl-best',f.cost>have?'You can’t afford this.':f.text)); b.disabled=f.cost>have;
     b.onclick=()=>{ choice=f.cost; g.querySelectorAll('button').forEach(x=>x.setAttribute('aria-checked',String(x===b))); $('caBtns').firstChild.disabled=false; paint(); if(PAD.active) $('caBtns').firstChild.focus({preventScroll:true}); }; g.append(b); });
   screen('Week '+st.week,'Plan your money',[top,h,g,out],[['Lock it in',lock,false,true],['Back',hub,true]]); paint(); const f=g.querySelector('button:not(:disabled)'); if(f) f.focus({preventScroll:true});
 }
 function lock(){
   if(choice===null||!st.cur.route) return; const c=st.cur, inc=income(c), keep=inc-MONEY.phone-choice; if(st.saved+keep<0) return;
-  st.log.push({week:st.week,base:c.base,tips:c.tips,chal:c.chal,dog:c.dog||0,phone:MONEY.phone,fun:choice,saved:keep}); st.saved+=keep; st.week++; st.cur=newWeek(); st.stage=st.saved>=GOAL?'goal':'week'; choice=null; save();
-  let msg; if(st.stage==='goal') msg='You did it. You have enough!'; else if(keep<=0) msg='You didn’t save anything this week. At this pace, you’ll never reach your goal. What could you change?'; else { const n=Math.ceil((GOAL-st.saved)/keep); msg='Keep this up and you’ll reach your goal in '+plural(n,'more week').replace('more weeks','more weeks')+'.'; }
-  screen('End of week '+(st.week-1),keep>0?'You saved '+$$(keep):keep<0?'You used '+$$(-keep)+' of your savings':'Nothing saved',[jar(st.saved),msg],[[st.stage==='goal'?'Go to the skate shop':'Start week '+st.week,go]]);
+  st.log.push({week:st.week,base:c.base,tips:c.tips,chal:c.chal,dog:c.dog||0,phone:MONEY.phone,fun:choice,saved:keep}); st.saved+=keep; st.week++; st.cur=newWeek(); st.stage=!st.end&&st.saved>=need(st)?'goal':'week'; if(st.stage==='goal') st.shop=true; choice=null; save();
+  let msg; if(st.stage==='goal') msg='You did it. You have enough!'; else if(st.end) msg=keep>0?'Keep saving, or spend some at the skate shop. It’s your call.':'You didn’t save anything this week.'; else if(keep<=0) msg='You didn’t save anything this week. At this pace, you’ll never reach your goal. What could you change?'; else { const n=Math.ceil((need(st)-st.saved)/keep); msg='Keep this up and you’ll reach your goal in '+plural(n,'more week').replace('more weeks','more weeks')+'.'; }
+  screen('End of week '+(st.week-1),keep>0?'You saved '+$$(keep):keep<0?'You used '+$$(-keep)+' of your savings':'Nothing saved',[jar(st.saved),msg],[[st.stage==='goal'?'Next':'Start week '+st.week,go]]);
 }
 
 /* ---------------- reaching the goal ---------------- */
 function goal(){
-  const B=st.bought, buy=(k,cost)=>()=>{ if(B[k]||st.saved<cost) return; B[k]=true; st.saved-=cost; if(B.board&&B.entry) st.stage='done'; save(); GAME.blip('chime'); go(); };
+  const B=st.bought, pay=()=>{ if(B.entry||st.saved<MONEY.entry) return; B.entry=true; st.saved-=MONEY.entry; finish(); save(); GAME.blip('chime'); go(); };
   const list=slip([['New board',B.board?'Bought':$$(MONEY.board)],['Contest entry',B.entry?'Paid':$$(MONEY.entry)],['Money you have',$$(st.saved),'tot']]), b=[];
-  if(!B.board) b.push(['Buy the board',buy('board',MONEY.board)]); if(!B.entry) b.push(['Pay the entry fee',buy('entry',MONEY.entry),b.length>0]);
-  screen('Chapter 1','You made it',[B.board?'The new board feels great. One thing left.':B.entry?'You’re in the contest. Now you need a board to ride.':'You saved up enough for both things on your list.',list],b);
+  const short=!B.entry&&st.saved<MONEY.entry;
+  if(!B.board) b.push(['Go to the skate shop',shop]); if(short) b.push(['Work another week',()=>{ st.stage='week'; save(); hub(); },b.length>0]); else if(!B.entry) b.push(['Pay the entry fee',pay,b.length>0]);
+  if(B.board) b.push(['Skate shop',shop,true]); b.push(['Main menu',GAME.toHome,true]);
+  screen('Chapter 1','You made it',[short?'You don’t have enough for the contest right now. That’s okay. You can earn it back.':B.board?'Your new board feels great. One thing left.':B.entry?'You’re in the contest. Now you need a board to ride.':'You saved up enough for both things on your list.',list],b);
 }
+function finish(){ if(st.bought.board&&st.bought.entry&&!st.end){ st.end={weeks:st.log.length,saved:st.saved,gear:st.gear}; st.stage='done'; } }
+
+/* ---------------- the skate shop (screen: shop.js) ----------------
+   Opens once you reach the chapter 1 goal, and stays open. You keep every part you buy. */
+const KINDS=['deck','trucks','wheels'];
+const shopOpen=()=>st.shop||st.stage==='goal'||st.bought.board||!!st.end;
+function shop(){ if(shopOpen()) SHOP.enter(()=>{ GAME.loadLevel('culdesac'); go(); }); }
+CAREER.board=()=>{ const s=st||load(); return s&&s.board||BOARD.BORROWED; };
+CAREER.hasBoard=()=>!!st.board;
+CAREER.owns=(k,v)=>st.owned[k].includes(v);
+// "free": the board was already paid for before the shop had parts to choose from
+CAREER.bill=function(sel){
+  const first=!st.board, free=first&&!!st.bought.board, items=KINDS.filter(k=>!CAREER.owns(k,sel[k])).map(k=>({k,cost:free?0:MONEY.parts[k]})), total=items.reduce((a,i)=>a+i.cost,0);
+  return {first,free,items,total,have:st.saved,left:st.saved-total,entry:st.bought.entry?0:MONEY.entry};
+};
+CAREER.buy=function(sel){
+  const b=CAREER.bill(sel); if(b.left<0) return false;
+  for(const i of b.items) st.owned[i.k].push(sel[i.k]);
+  st.saved=b.left; if(!b.first) st.gear+=b.total; st.bought.board=true; st.board={deck:sel.deck,trucks:sel.trucks,wheels:sel.wheels};
+  finish(); save(); SK.setBoard(st.board); return true;
+};
+
 /* How many weeks it would have taken with a different fun choice every week (same pay). */
 CAREER.whatIf=function(log,fun){ let s=0; for(let i=0;i<200;i++){ const w=log[Math.min(i,log.length-1)], inc=i<log.length?income(w):w.base+w.tips; s+=inc-MONEY.phone-fun; if(s>=GOAL) return i+1; } return Infinity; };
 function review(){
-  const L=st.log, sum=k=>L.reduce((a,w)=>a+(w[k]||0),0), earned=sum('base')+sum('tips')+sum('chal')+sum('dog'), fun=sum('fun'), phone=sum('phone'), n=L.length;
-  const bars=el('div','bars'); for(const [t,v,c] of [['Your goal',GOAL,'a'],['Phone',phone,'b'],['Snacks and fun',fun,'c'],['Left over',st.saved,'d']]){ if(!v) continue; const r=el('div','bar'); r.append(el('span',null,t)); const o=el('div','bar-o'), i=el('i',c); i.style.width=v/earned*100+'%'; o.append(i); r.append(o,el('b',null,$$(v))); bars.append(r); }
-  const cheap=CAREER.whatIf(L,MONEY.fun[0].cost), tip=cheap<n?'If you had picked the '+$$(MONEY.fun[0].cost)+' choice every week, it would have taken '+plural(cheap,'week')+' instead of '+n+'. Was the fun worth it? That’s up to you.':'You kept your spending low, so you couldn’t have done it much faster.';
-  screen('Chapter 1 complete','Where your money went',['It took you '+plural(n,'week')+' and you earned '+$$(earned)+'.',bars,tip,'Next stop: the contest at Delaney. Chapter 2 is coming soon.'],
-    [['Main menu',GAME.toHome],['Skate the cul-de-sac',skate,true],['Start career over',restart,true]]);
+  const end=st.end, L=st.log.slice(0,end.weeks), sum=k=>L.reduce((a,w)=>a+(w[k]||0),0), earned=sum('base')+sum('tips')+sum('chal')+sum('dog'), fun=sum('fun'), phone=sum('phone'), n=L.length;
+  const bars=el('div','bars'); for(const [t,v,c] of [['Your goal',GOAL,'a'],['Phone',phone,'b'],['Snacks and fun',fun,'c'],['Extra board parts',end.gear,'e'],['Left over',end.saved,'d']]){ if(!v) continue; const r=el('div','bar'); r.append(el('span',null,t)); const o=el('div','bar-o'), i=el('i',c); i.style.width=v/earned*100+'%'; o.append(i); r.append(o,el('b',null,$$(v))); bars.append(r); }
+  const cheap=CAREER.whatIf(L,MONEY.fun[0].cost), gear=end.gear, tip=gear&&cheap<n&&fun<=n*MONEY.fun[0].cost?'You kept your spending on fun low. The '+$$(gear)+' you spent on extra board parts is why it took longer. Was it worth it? That’s up to you.':cheap<n?(gear?'You spent '+$$(gear)+' on extra board parts. If you had skipped those and picked the ':'If you had picked the ')+$$(MONEY.fun[0].cost)+' choice every week, it would have taken '+plural(cheap,'week')+' instead of '+n+'. Was it worth it? That’s up to you.':'You kept your spending low, so you couldn’t have done it much faster.';
+  screen('Chapter 1 complete','Where your money went',['It took you '+plural(n,'week')+' and you earned '+$$(earned)+'.',bars,tip,...(st.board?[]:['Your new board is waiting at the skate shop. Go pick your deck!']),'Next stop: the contest at Delaney. Chapter 2 is coming soon.'],
+    [['Skate shop',shop],['Earn more money',()=>{ st.stage='week'; save(); hub(); },true],['Skate the cul-de-sac',skate,true],['Main menu',GAME.toHome,true],['Start career over',restart,true]]);
 }
-function restart(){ screen('Career','Start over?','This erases your career money and progress. Your skater stays the same.',[['Keep my progress',go],['Erase and start over',()=>{ st=fresh(); save(); intro(); },true]]); }
+function restart(){ screen('Career','Start over?','This erases your career money, your board parts and your progress. Your skater stays the same.',[['Keep my progress',go],['Erase and start over',()=>{ st=fresh(); save(); SK.setBoard(BOARD.BORROWED); intro(); },true]]); }
 
 /* ---------------- playing: challenges and the route ---------------- */
 function skate(){

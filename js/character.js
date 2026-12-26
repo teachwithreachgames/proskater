@@ -47,6 +47,7 @@ const gltfs={}, bytes={};
 function parse(u){ return new Promise((ok,no)=>{ // plain <img> decoding works in every browser, including from a local folder
   const cib=window.createImageBitmap; window.createImageBitmap=undefined;
   try{ new THREE.GLTFLoader().parse(u.buffer,'',ok,no); } finally{ window.createImageBitmap=cib; } }); }
+CHAR.loadModel=id=>loadModel(id);
 // a second, separate copy of a model (for other characters)
 async function loadCopy(id){ await loadModel(id); return parse(bytes[id]); }
 function loadModel(id){

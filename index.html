@@ -6,7 +6,7 @@
 <title>Pro Skater</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Bungee&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=2026-12-24b">
+<link rel="stylesheet" href="css/style.css?v=2026-12-26a">
 </head>
 <body>
 
@@ -69,6 +69,22 @@
     <h2 id="caTitle"></h2>
     <div id="caBody"></div>
     <div class="btns" id="caBtns"></div>
+  </div>
+</section>
+
+<section class="overlay" id="shop" hidden>
+  <div class="panel">
+    <div class="eyebrow">Curb Crew Skate Shop</div>
+    <h2>Build your board</h2>
+    <div id="shBody"></div>
+    <dl class="slip" id="shBill"></dl>
+    <p class="sh-note" id="shNote" role="status" hidden></p>
+    <div class="btns" id="shBuyRow">
+      <button class="cta" id="shBuy" type="button">Buy</button>
+      <button class="cta alt" id="shLeave" type="button">Leave the shop</button>
+    </div>
+    <p class="fine only-keys">Drag beside the panel to turn the board.</p>
+    <p class="fine only-pad"><b data-pad="0">A</b> select · <b data-pad="1">B</b> leave · right stick turns the board</p>
   </div>
 </section>
 
@@ -151,21 +167,24 @@
 <div id="loadErr" hidden>The 3D engine didn't load. Check that the lib folder is next to index.html, then reload the page.</div>
 
 <!-- Load order matters: engine → shared helpers → levels → character → skater → menus/input → game loop. -->
-<script src="lib/three.min.js?v=2026-12-24b"></script>
-<script src="lib/GLTFLoader.js?v=2026-12-24b"></script>
-<script src="js/core.js?v=2026-12-24b"></script>
-<script src="js/levels/street-kit.js?v=2026-12-24b"></script>
-<script src="js/levels/culdesac.js?v=2026-12-24b"></script>
-<script src="js/levels/dusk-yard.js?v=2026-12-24b"></script>
-<script src="js/levels/warehouse.js?v=2026-12-24b"></script>
-<script src="js/levels/delaney.js?v=2026-12-24b"></script>
-<script src="js/levels/route.js?v=2026-12-24b"></script>
-<script src="js/character.js?v=2026-12-24b"></script>
-<script src="js/skater.js?v=2026-12-24b"></script>
-<script src="js/creator.js?v=2026-12-24b"></script>
-<script src="js/gamepad.js?v=2026-12-24b"></script>
-<script src="js/game.js?v=2026-12-24b"></script>
-<script src="js/career.js?v=2026-12-24b"></script>
-<script src="js/sidequest.js?v=2026-12-24b"></script>
+<script src="lib/three.min.js?v=2026-12-26a"></script>
+<script src="lib/GLTFLoader.js?v=2026-12-26a"></script>
+<script src="js/core.js?v=2026-12-26a"></script>
+<script src="js/levels/street-kit.js?v=2026-12-26a"></script>
+<script src="js/levels/culdesac.js?v=2026-12-26a"></script>
+<script src="js/levels/dusk-yard.js?v=2026-12-26a"></script>
+<script src="js/levels/warehouse.js?v=2026-12-26a"></script>
+<script src="js/levels/delaney.js?v=2026-12-26a"></script>
+<script src="js/levels/route.js?v=2026-12-26a"></script>
+<script src="js/levels/shop.js?v=2026-12-26a"></script>
+<script src="js/character.js?v=2026-12-26a"></script>
+<script src="js/board.js?v=2026-12-26a"></script>
+<script src="js/skater.js?v=2026-12-26a"></script>
+<script src="js/creator.js?v=2026-12-26a"></script>
+<script src="js/gamepad.js?v=2026-12-26a"></script>
+<script src="js/game.js?v=2026-12-26a"></script>
+<script src="js/career.js?v=2026-12-26a"></script>
+<script src="js/sidequest.js?v=2026-12-26a"></script>
+<script src="js/shop.js?v=2026-12-26a"></script>
 </body>
 </html>

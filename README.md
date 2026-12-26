@@ -14,6 +14,11 @@ Goal: save $60 for a new board ($45) and a contest entry at Delaney ($15).
 3. Plan the week: pay the $10 phone bill, choose $5, $15 or $25 for snacks and fun, and save the rest.
 4. Repeat until the goal is reached, then see a review of where the money went.
 
+### Skate shop
+Opens when the player reaches the chapter 1 goal, and stays open after that. A new board is a deck ($25), trucks ($12) and wheels ($8). The player picks one of four decks, a truck colour and a wheel colour, and sees them on a turning 3D board before paying. Parts are kept for good, so switching between owned parts is free, and the chosen board shows up in every level. After chapter 1, the player can keep working to earn money for more parts. Prices are `MONEY.parts` in `js/career.js`; the choices are the lists at the top of `js/board.js`.
+
+To add a deck: save the art as `assets/decks/name.jpg` (1280 × 334, lying on its side with the top of the picture to the right), run `node tools/pack-models.js`, and add a line to `DECKS` in `js/board.js`.
+
 There is no game over: a player who spends too much just works more weeks. After three routes a quick shift (base pay only) is offered. All amounts are in `MONEY` at the top of `js/career.js`. Progress is saved in the browser (`proskater.career` in localStorage).
 
 ## Levels
@@ -68,15 +73,20 @@ js/levels/dusk-yard.js   Dusk Yard layout, rails, letters, goals, scenery
 js/levels/warehouse.js   Warehouse layout, rails, letters, goals, scenery
 js/levels/delaney.js     Delaney park and arena
 js/character.js          loads bodies and hair, builds clothes, colour choices, saved skater
-js/skater.js             the board, and posing the skater on it
+js/board.js              the skateboard: decks, truck and wheel colours, building the model
+js/skater.js             posing the skater on the board
+js/shop.js               skate shop screen
+js/levels/shop.js        the shop room
 js/creator.js            create-a-skater screens
 js/gamepad.js            controller support
 js/game.js               physics, tricks, scoring, camera, audio, HUD, menus, input
 js/career.js             career mode: story, budget screens, saving
 js/sidequest.js          Mr. Tornado and the dog walk
 js/models/*.js           the .glb models, packed so the game runs by double-clicking index.html
+js/decks/*.js            the deck graphics, packed the same way
 assets/*.glb             the original models
-tools/pack-models.js     rebuilds js/models from assets (run: node tools/pack-models.js)
+tools/pack-models.js     rebuilds js/models and js/decks from assets (run: node tools/pack-models.js)
+tools/build-board.js     joins the deck, truck and wheel models into assets/board.glb
 js/face.js               the old skater's face texture, not loaded any more
 ```
 The scripts must load in the order listed in `index.html`.
@@ -97,9 +107,10 @@ Optional level features (see the notes in `js/core.js`): `ceilingAt` for a roof 
 - Characters (men's and women's bodies), hairstyles and beard: "Universal Base Characters" by Quaternius, CC0 1.0 (public domain)
 - Animations: "Universal Animation Library" by Quaternius, CC0 1.0 (public domain)
 - https://quaternius.com · https://www.patreon.com/quaternius
+- Deck graphics: made with Google Gemini
 - three.js r128 (MIT licence): https://threejs.org
 
-Clothes, shoes, the board, levels, sounds and all skating poses are made in code.
+Clothes, shoes, levels, sounds and all skating poses are made in code.
 
 ## Publishing a change
 After changing any file, change every `?v=...` in `index.html` to a new value (find and replace). It makes browsers fetch the new files instead of using old saved copies.
