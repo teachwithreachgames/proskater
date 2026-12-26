@@ -147,6 +147,26 @@ function makeShoe(w,side,L,mats){
   return g;
 }
 
+/* ---------------- hat and moustache (male head), made to fit ----------------
+   Used by people in the game: look.hat='beanie' with look.hatColor, look.moustache=true, and look.friendly=true for a softer brow. */
+function makeBeanie(color){
+  const M=mat(color,{roughness:1,side:THREE.DoubleSide}), g=new THREE.Group(), S=192, cz=-0.006, TOP=1.852;
+  const rim=a=>1.716+0.021*Math.sin(a);                                   // lower at the back; a = 90° is the forehead
+  const shell=(rows,at)=>{ const pos=[],ix=[]; for(let j=0;j<=rows;j++) for(let i=0;i<=S;i++) pos.push(...at(j/rows,i/S*TAU,Math.cos(i/S*TAU*48))); for(let j=0;j<rows;j++) for(let i=0;i<S;i++){ const a=j*(S+1)+i,b=a+1,c=a+S+1,d=c+1; ix.push(a,c,b,b,c,d); } const ge=new THREE.BufferGeometry(); ge.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); ge.setIndex(ix); ge.computeVertexNormals(); g.add(mesh(ge,M)); };
+  shell(22,(t,a,rib)=>{ const y0=rim(a), k=Math.pow(Math.max(0,1-Math.pow(t,2.7)),1/2.1), r=k*(1+0.011*rib); return [Math.cos(a)*0.0925*r,y0+(TOP-y0)*t,cz+Math.sin(a)*0.111*r-0.012*t*t]; });
+  shell(10,(t,a,rib)=>{ const f=0.0075*Math.pow(Math.sin(Math.PI*clamp(t,0.02,0.98)),0.45)+0.0014*rib; return [Math.cos(a)*(0.0925+f),rim(a)-0.003+0.043*t,cz+Math.sin(a)*(0.111+f)]; });   // the folded cuff
+  return g;
+}
+function makeMoustache(w,M){
+  const face=w.V.filter(v=>v[2]>0.03&&v[1]>1.58&&v[1]<1.67&&Math.abs(v[0])<0.07);
+  const zAt=(x,y)=>{ let s=0,z=0; for(const v of face){ const q=1/((v[0]-x)**2+(v[1]-y)**2+1e-6)**2; s+=q; z+=v[2]*q; } return z/s; };
+  const N=72,R=14,pos=[],ix=[],W=0.041;
+  for(let i=0;i<=N;i++){ const u=i/N*2-1, k=Math.abs(u), x=u*W, y=1.6285+0.001*Math.sin(k*Math.PI)-0.017*Math.pow(k,2.6), h=0.0088*Math.pow(1-Math.pow(k,3),0.8)*(0.72+0.28*Math.min(1,k*5)), z=zAt(x,y)-0.001;
+    for(let j=0;j<=R;j++){ const a=j/R*TAU, hair=1+0.07*Math.sin(i*2.1+Math.sin(a)*1.5); pos.push(x+Math.sin(a)*u*0.003,y+Math.sin(a)*h*hair,z+Math.cos(a)*h*0.85*hair); } }
+  for(let i=0;i<N;i++) for(let j=0;j<R;j++){ const a=i*(R+1)+j,b=a+1,c=a+R+1,d=c+1; ix.push(a,c,b,b,c,d); }
+  const ge=new THREE.BufferGeometry(); ge.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); ge.setIndex(ix); ge.computeVertexNormals(); const g=new THREE.Group(); g.add(mesh(ge,M)); return g;
+}
+
 /* ---------------- one rig per body ---------------- */
 const rigs={};
 CHAR.rig=function(gender){ return rigs[gender]||(rigs[gender]=buildRig(gender).catch(e=>{ delete rigs[gender]; throw e; })); };
@@ -214,6 +234,9 @@ async function buildRig(gender,copy){
       rig.beardOn=beard; const obj=beard?await addHair('beard'):null;
       if(rig.beardOn===beard){ if(rig.beardHold) rig.beardHold.parent.remove(rig.beardHold); rig.beardHold=obj?pin(obj,'Head'):null; }
     }
+    if(look.friendly&&!rig.friendly){ rig.friendly=true; const q=brows.geometry.attributes.position; for(let i=0;i<q.count;i++) q.setY(i,q.getY(i)+0.0042*(1-ss(0.008,0.045,Math.abs(q.getX(i))))+0.0015*ss(0.03,0.06,Math.abs(q.getX(i)))); q.needsUpdate=true; }   // lift the inner eyebrows
+    if(look.hat==='beanie'&&!rig.hat) rig.hat=pin(makeBeanie(look.hatColor||'#17171a'),'Head');
+    if(look.moustache&&!rig.moustache) rig.moustache=pin(makeMoustache(w,mat(look.hairColor,{roughness:0.9,side:THREE.DoubleSide})),'Head');
     tintHair(brows.material);
     for(const h of [rig.hairHold,rig.beardHold]) if(h) h.traverse(o=>{ if(o.isMesh) tintHair(o.material); });
   };
